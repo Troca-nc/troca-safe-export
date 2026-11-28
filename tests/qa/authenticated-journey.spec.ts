@@ -171,7 +171,7 @@ test('inscription, publication, recherche et premier contact restent opérationn
     sellerSocket.emit('join_conversation', conversationId)
     expect((await joinedPromise).convId).toBe(Number(conversationId))
 
-    const liveMessage = `Message temps réel QA ${suffix}`
+    const liveMessage = 'Message temps réel QA reçu immédiatement'
     const liveMessagePromise = once<{ content?: string }>(sellerSocket, 'new_message')
     const sent = await buyerContext.request.post(`${backendUrl}/api/messages/conversations/${conversationId}`, {
       headers: { Authorization: `Bearer ${buyerAccessToken}` },
