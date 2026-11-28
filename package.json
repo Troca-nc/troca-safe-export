@@ -23,6 +23,8 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.60.0",
     "@types/node": "^25.9.2",
-    "msw": "^2.14.6"
+    "msw": "^2.14.6",
+    "socket.io-client": "^4.8.4",
+    "ws": "^8.21.0"
   }
 }

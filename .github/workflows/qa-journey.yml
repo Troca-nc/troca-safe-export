@@ -85,6 +85,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
       PLAYWRIGHT_BACKEND_URL: http://127.0.0.1:3001
       PLAYWRIGHT_MAILPIT_URL: http://127.0.0.1:8025
+      PLAYWRIGHT_REALTIME_URL: http://127.0.0.1
       PLAYWRIGHT_USE_LOCAL_SERVER: 'false'
       PLAYWRIGHT_USE_DEMO_SERVER: 'false'
       PLAYWRIGHT_TARGET_ENV: qa
@@ -162,6 +163,33 @@ jobs:
           cat qa-frontend.log || true
           exit 1
 
+      - name: Validate and start the real Nginx Socket.IO proxy
+        run: |
+          docker run -d --name kalico-realtime-nginx-test \
+            --network host \
+            --add-host backend:127.0.0.1 \
+            --add-host frontend:127.0.0.1 \
+            --add-host admin:127.0.0.1 \
+            -e SERVER_NAME=localhost \
+            -e ADMIN_SERVER_NAME=admin.localhost \
+            -e ADMIN_ALLOWLIST=127.0.0.1 \
+            -e NGINX_SSL_ENABLED=false \
+            -v "$PWD/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/nginx/cloudflare-real-ip.conf:/etc/nginx/cloudflare-real-ip.conf:ro" \
+            -v "$PWD/nginx/sites:/etc/nginx/conf.d:ro" \
+            -v "$PWD/docker/nginx/entrypoint.sh:/docker/nginx/entrypoint.sh:ro" \
+            nginx:1.27-alpine /bin/sh /docker/nginx/entrypoint.sh
+          for i in $(seq 1 30); do
+            if curl -fsS -H 'Host: localhost' \
+              'http://127.0.0.1/socket.io/?EIO=4&transport=polling' \
+              | grep -q '^0{'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs kalico-realtime-nginx-test
+          exit 1
+
       - name: Run authenticated QA journey
         run: npm run test:e2e:qa-journey
 
@@ -181,5 +209,6 @@ jobs:
       - name: Stop application processes
         if: ${{ always() }}
         run: |
+          docker rm -f kalico-realtime-nginx-test 2>/dev/null || true
           if [ -f qa-backend.pid ]; then kill "$(cat qa-backend.pid)" || true; fi
           if [ -f qa-frontend.pid ]; then kill "$(cat qa-frontend.pid)" || true; fi
