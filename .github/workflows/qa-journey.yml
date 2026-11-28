@@ -201,6 +201,12 @@ jobs:
       - name: Run authenticated QA journey
         run: npm run test:e2e:qa-journey
 
+      - name: Show realtime proxy diagnostics
+        if: ${{ failure() }}
+        run: |
+          docker logs kalico-realtime-nginx-test || true
+          docker logs kalico-realtime-upstreams || true
+
       - name: Upload QA evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

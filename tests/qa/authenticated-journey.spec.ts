@@ -36,8 +36,14 @@ async function connectRealtime(accessToken: string) {
     transports.push(socket.io.engine.transport.name)
     socket.io.engine.once('upgrade', (transport) => transports.push(transport.name))
   })
+  const connected = once(socket, 'connect')
+  const connectionError = new Promise<never>((_, reject) => {
+    socket.once('connect_error', (error) => {
+      reject(new Error(`Handshake Socket.IO refusé: ${error.message}`))
+    })
+  })
   socket.connect()
-  await once(socket, 'connect')
+  await Promise.race([connected, connectionError])
   await expect.poll(() => transports).toContain('websocket')
   expect(transports[0]).toBe('polling')
   return socket
