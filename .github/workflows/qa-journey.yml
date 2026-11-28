@@ -85,7 +85,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
       PLAYWRIGHT_BACKEND_URL: http://127.0.0.1:3001
       PLAYWRIGHT_MAILPIT_URL: http://127.0.0.1:8025
-      PLAYWRIGHT_REALTIME_URL: http://127.0.0.1
+      PLAYWRIGHT_REALTIME_URL: http://127.0.0.1:18080
       PLAYWRIGHT_USE_LOCAL_SERVER: 'false'
       PLAYWRIGHT_USE_DEMO_SERVER: 'false'
       PLAYWRIGHT_TARGET_ENV: qa
@@ -165,11 +165,19 @@ jobs:
 
       - name: Validate and start the real Nginx Socket.IO proxy
         run: |
+          docker network create kalico-realtime-test
+          docker run -d --name kalico-realtime-upstreams \
+            --network kalico-realtime-test \
+            --network-alias backend \
+            --network-alias frontend \
+            --network-alias admin \
+            --add-host host.docker.internal:host-gateway \
+            --entrypoint sh \
+            alpine/socat:1.8.0.3 \
+            -c 'socat TCP-LISTEN:3001,fork,reuseaddr TCP:host.docker.internal:3001 & socat TCP-LISTEN:3000,fork,reuseaddr TCP:host.docker.internal:3000 & socat TCP-LISTEN:3002,fork,reuseaddr TCP:host.docker.internal:3000 & wait'
           docker run -d --name kalico-realtime-nginx-test \
-            --network host \
-            --add-host backend:127.0.0.1 \
-            --add-host frontend:127.0.0.1 \
-            --add-host admin:127.0.0.1 \
+            --network kalico-realtime-test \
+            -p 18080:80 \
             -e SERVER_NAME=localhost \
             -e ADMIN_SERVER_NAME=admin.localhost \
             -e ADMIN_ALLOWLIST=127.0.0.1 \
@@ -181,7 +189,7 @@ jobs:
             nginx:1.27-alpine /bin/sh /docker/nginx/entrypoint.sh
           for i in $(seq 1 30); do
             if curl -fsS -H 'Host: localhost' \
-              'http://127.0.0.1/socket.io/?EIO=4&transport=polling' \
+              'http://127.0.0.1:18080/socket.io/?EIO=4&transport=polling' \
               | grep -q '^0{'; then
               exit 0
             fi
@@ -209,6 +217,7 @@ jobs:
       - name: Stop application processes
         if: ${{ always() }}
         run: |
-          docker rm -f kalico-realtime-nginx-test 2>/dev/null || true
+          docker rm -f kalico-realtime-nginx-test kalico-realtime-upstreams 2>/dev/null || true
+          docker network rm kalico-realtime-test 2>/dev/null || true
           if [ -f qa-backend.pid ]; then kill "$(cat qa-backend.pid)" || true; fi
           if [ -f qa-frontend.pid ]; then kill "$(cat qa-frontend.pid)" || true; fi
