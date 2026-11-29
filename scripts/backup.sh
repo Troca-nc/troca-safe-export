@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 # Kalico — Sauvegarde automatique du service
-# Exécuté chaque nuit à 2h00
+# Exécuté chaque jour à 16:00 UTC, soit 03:00 en Nouvelle-Calédonie
 # Conserve 30 jours de sauvegardes locales
 # Upload vers AWS S3 pour archivage long terme
 #

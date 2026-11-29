@@ -16,3 +16,7 @@ tar -C "$test_dir/source" -czf - . | age --recipient "$recipient" --output "$tes
 (cd "$test_dir" && sha256sum probe.tar.gz.age > probe.tar.gz.age.sha256)
 
 /verify-backup.sh "$test_dir/probe.tar.gz.age" "$test_dir/probe.tar.gz.age.sha256" "$test_dir/identity.txt"
+
+expected_cron='0 16 * * * /backup.sh >> /var/log/backup.log 2>&1'
+actual_cron="$(crontab -l)"
+test "$actual_cron" = "$expected_cron"
