@@ -70,10 +70,12 @@ function makeReq(overrides = {}) {
 
 // ── Token JWT de test ─────────────────────────────────────────
 
+const TEST_AUTH_SESSION_ID = '123e4567-e89b-42d3-a456-426614174000';
+
 function makeAccessToken(userId = 1, extra = {}) {
   const secret = process.env.JWT_SECRET || 'dev_secret_change_in_prod';
   return jwt.sign(
-    { sub: userId, type: 'access', ...extra },
+    { sub: userId, type: 'access', sid: TEST_AUTH_SESSION_ID, ...extra },
     secret,
     { expiresIn: '1h' }
   );

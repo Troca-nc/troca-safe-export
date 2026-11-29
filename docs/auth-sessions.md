@@ -42,17 +42,20 @@ ne doit jamais être transformée en token invalide.
   pour un futur bouton « Déconnecter tous les appareils ». Aucune interface
   n'est ajoutée dans ce lot.
 
-## Compatibilité de retour arrière
+## Fin de la compatibilité de transition
 
-Les anciens JWT sans claim `sid` restent acceptés pendant la fenêtre de
-compatibilité. L'ancien backend accepte aussi les JWT enrichis d'un `sid`, car
-il ignore ce claim supplémentaire.
+Après la fenêtre de transition, les access tokens et refresh tokens sans claim
+`sid` sont refusés. Le refresh Web n'accepte plus de token dans le corps JSON et
+ne lit que le cookie limité à `Path=/api/auth/refresh`.
 
-Un trigger temporaire rattache à une nouvelle famille Web tout refresh token
-inséré sans `session_id` par l'ancien backend pendant un retour arrière. Cela
-évite qu'un retour ultérieur au nouveau backend invalide ces sessions. La PR C
-retirera ce trigger, rendra `session_id` obligatoire et ajoutera sa clé
-étrangère après la fenêtre minimale de sept jours.
+Le backend continue d'envoyer une expiration sur `Path=/` lors d'une rotation
+ou d'un logout. Cette écriture ne transporte aucun jeton et sert uniquement à
+retirer un ancien cookie racine que le navigateur pourrait encore conserver.
+
+La migration de clôture refuse de s'exécuter s'il reste un refresh token sans
+famille. Elle retire le trigger temporaire, rend `refresh_tokens.session_id`
+obligatoire et ajoute une clé étrangère vers `auth_sessions`. Un retour vers le
+backend antérieur n'est plus pris en charge après cette migration.
 
 ## Contrat natif futur
 

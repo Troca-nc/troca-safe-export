@@ -2,6 +2,7 @@
 
 const assert = require('assert');
 const { load } = require('./paymentTransactionHarness');
+const SESSION_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function serviceHarness({ member = true } = {}) {
   const calls = [];
@@ -34,8 +35,19 @@ function websocketHarness({ access = true } = {}) {
     on(name, fn) { if (name === 'connection') connectionHandler = fn; }
   }
   const service = load('services/websocketServer.js', {
-    '../config/jwt': { verifyAccessToken: () => ({ sub: 7 }) },
-    '../config/database': { query: async () => ({ rows: [{ id: 7, prenom: 'Test', nom: 'User' }] }) },
+    '../config/jwt': { verifyAccessToken: () => ({ sub: 7, sid: SESSION_ID }) },
+    '../config/database': {
+      query: async () => ({
+        rows: [{
+          id: 7,
+          prenom: 'Test',
+          nom: 'User',
+          auth_session_id: SESSION_ID,
+          auth_session_revoked_at: null,
+          auth_session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        }],
+      }),
+    },
     './authAccountService': { isAccessTokenBlacklisted: async () => false },
     '../utils/logger': { logger: { info() {}, error() {} } },
     './observability': { recordWebsocket() {} },

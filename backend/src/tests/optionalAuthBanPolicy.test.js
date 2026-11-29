@@ -3,9 +3,16 @@
 const assert = require('assert');
 const { load } = require('./paymentTransactionHarness');
 const { applyCurrentProEntitlement } = require('../services/proEntitlementService');
+const SESSION_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function harness({ user = { id: 7, banned_until: null }, tokenState = 'valid', queryError = false } = {}) {
   const queries = [];
+  const sessionUser = user && {
+    auth_session_id: SESSION_ID,
+    auth_session_revoked_at: null,
+    auth_session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    ...user,
+  };
   const auth = load('middleware/auth.js', {
     '../config/jwt': {
       verifyAccessToken(token) {
@@ -14,7 +21,7 @@ function harness({ user = { id: 7, banned_until: null }, tokenState = 'valid', q
           error.name = 'JsonWebTokenError';
           throw error;
         }
-        return { sub: 7, token };
+        return { sub: 7, sid: SESSION_ID, token };
       },
     },
     '../config/database': {
@@ -23,7 +30,7 @@ function harness({ user = { id: 7, banned_until: null }, tokenState = 'valid', q
         assert.match(sql, /banned_until/);
         assert.match(sql, /deleted_at IS NULL/);
         if (queryError) throw new Error('Synthetic DB failure');
-        return { rows: user ? [user] : [] };
+        return { rows: sessionUser ? [sessionUser] : [] };
       },
     },
     '../services/authAccountService': {

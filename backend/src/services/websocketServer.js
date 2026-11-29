@@ -76,18 +76,18 @@ function initSocket(httpServer) {
          LEFT JOIN auth_sessions session
            ON session.id = $2 AND session.user_id = u.id
          WHERE u.id = $1 AND u.deleted_at IS NULL`,
-        [payload.sub, payload.sid || null]
+        [payload.sub, payload.sid]
       );
 
       if (!result.rows[0]) return next(new Error('USER_NOT_FOUND'));
       if (result.rows[0].auth_invalid_before && Number(payload.iat || 0) * 1000 <= new Date(result.rows[0].auth_invalid_before).getTime()) {
         return next(new Error('SESSION_REVOKED'));
       }
-      if (payload.sid && (
+      if (
         !result.rows[0].auth_session_id
         || result.rows[0].auth_session_revoked_at
         || new Date(result.rows[0].auth_session_expires_at).getTime() <= Date.now()
-      )) {
+      ) {
         return next(new Error('SESSION_REVOKED'));
       }
       if (result.rows[0].banned_until && new Date(result.rows[0].banned_until) > new Date()) {
@@ -96,7 +96,7 @@ function initSocket(httpServer) {
 
     socket.userId   = result.rows[0].id;
     socket.userName = `${result.rows[0].prenom} ${result.rows[0].nom}`;
-    socket.sessionId = payload.sid ? String(payload.sid) : null;
+    socket.sessionId = String(payload.sid);
     markUserOnline(socket.userId);
     next();
     } catch (error) {
@@ -112,7 +112,7 @@ function initSocket(httpServer) {
   _io.on('connection', (socket) => {
     const userId = socket.userId;
     socket.join(`user:${userId}`);
-    if (socket.sessionId) socket.join(`session:${socket.sessionId}`);
+    socket.join(`session:${socket.sessionId}`);
     socket.data.lastTypingAt = 0;
     socket.data.lastTypingState = null;
     recordWebsocket('connect', { user_id: userId, socket_id: socket.id });

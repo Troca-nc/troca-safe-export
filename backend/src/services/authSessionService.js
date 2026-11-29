@@ -365,7 +365,7 @@ async function revokeAllUserSessions(userId, reason = 'credentials_changed') {
 }
 
 async function isSessionActive(sessionId, userId) {
-  if (!sessionId) return true;
+  if (!sessionId) return false;
   try {
     const result = await query(
       `SELECT 1
