@@ -14,7 +14,7 @@ COPY docker/nginx/entrypoint.sh /recovery/config-template/docker/nginx/entrypoin
 
 RUN chmod +x /backup.sh /verify-backup.sh /test-backup-restore.sh \
   && mkdir -p /backups /var/log \
-  && printf '0 2 * * * /backup.sh >> /var/log/backup.log 2>&1\n' > /etc/crontabs/root
+  && printf '0 16 * * * /backup.sh >> /var/log/backup.log 2>&1\n' > /etc/crontabs/root
 
 VOLUME ["/backups"]
 
