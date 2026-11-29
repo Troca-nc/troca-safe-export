@@ -91,6 +91,9 @@ jobs:
       - name: Check k6 request routing and login errors
         run: node --test tests/performance/critical-routes.test.cjs tests/performance/local-services.test.cjs
 
+      - name: Check Socket.IO Nginx routing contract
+        run: node --test tests/realtime/nginx-socketio-config.test.cjs
+
       - name: Exercise encrypted backup recovery
         run: |
           docker build -f backup/Dockerfile -t kalico-backup-test .

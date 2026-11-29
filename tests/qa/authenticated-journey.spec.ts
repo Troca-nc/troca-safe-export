@@ -1,10 +1,53 @@
 import { expect, test, type Page } from '@playwright/test'
+import { io, type Socket } from 'socket.io-client'
 import {
   dismissOnboardingWizard,
 } from '../support/auth'
 
 const backendUrl = process.env.PLAYWRIGHT_BACKEND_URL || 'http://127.0.0.1:3001'
 const mailpitUrl = process.env.PLAYWRIGHT_MAILPIT_URL || 'http://127.0.0.1:8025'
+const realtimeUrl = process.env.PLAYWRIGHT_REALTIME_URL || 'http://127.0.0.1:3001'
+
+function once<T>(socket: Socket, event: string, timeoutMs = 10_000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      socket.off(event, onEvent)
+      reject(new Error(`Délai dépassé pour l'événement Socket.IO ${event}`))
+    }, timeoutMs)
+    const onEvent = (payload: T) => {
+      clearTimeout(timeout)
+      resolve(payload)
+    }
+    socket.once(event, onEvent)
+  })
+}
+
+async function connectRealtime(accessToken: string) {
+  const transports: string[] = []
+  const socket = io(realtimeUrl, {
+    auth: { token: accessToken },
+    autoConnect: false,
+    transports: ['polling', 'websocket'],
+    reconnection: true,
+    reconnectionDelay: 100,
+  })
+
+  socket.io.on('open', () => {
+    transports.push(socket.io.engine.transport.name)
+    socket.io.engine.once('upgrade', (transport) => transports.push(transport.name))
+  })
+  const connected = once(socket, 'connect')
+  const connectionError = new Promise<never>((_, reject) => {
+    socket.once('connect_error', (error) => {
+      reject(new Error(`Handshake Socket.IO refusé: ${error.message}`))
+    })
+  })
+  socket.connect()
+  await Promise.race([connected, connectionError])
+  await expect.poll(() => transports).toContain('websocket')
+  expect(transports[0]).toBe('polling')
+  return socket
+}
 
 async function dismissAuthModal(page: Page) {
   const closeButton = page.getByRole('button', { name: /^Fermer$/i })
@@ -62,7 +105,7 @@ async function registerAccount(
   request: import('@playwright/test').APIRequestContext,
   email: string,
   prenom: string,
-) {
+): Promise<string> {
   const registration = await request.post(`${backendUrl}/api/auth/register`, {
     data: {
       email,
@@ -77,6 +120,7 @@ async function registerAccount(
   const payload = JSON.parse(responseBody) as { data?: { access_token?: string; user?: unknown } }
   expect(payload.data?.access_token).toBeTruthy()
   expect(payload.data?.user).toBeTruthy()
+  return payload.data?.access_token as string
 }
 
 test('inscription, publication, recherche et premier contact restent opérationnels', async ({ browser, page, request }) => {
@@ -89,8 +133,10 @@ test('inscription, publication, recherche et premier contact restent opérationn
   const buyerContext = await browser.newContext()
   const buyerPage = await buyerContext.newPage()
 
-  await registerAccount(page.context().request, sellerEmail, 'Camille')
-  await registerAccount(buyerContext.request, buyerEmail, 'Alex')
+  const sellerAccessToken = await registerAccount(page.context().request, sellerEmail, 'Camille')
+  const buyerAccessToken = await registerAccount(buyerContext.request, buyerEmail, 'Alex')
+  const sellerSocket = await connectRealtime(sellerAccessToken)
+  const buyerSocket = await connectRealtime(buyerAccessToken)
   await waitForRegistrationEmails(request, sellerEmail)
   await waitForRegistrationEmails(request, buyerEmail)
 
@@ -113,12 +159,36 @@ test('inscription, publication, recherche et premier contact restent opérationn
     await buyerPage.getByRole('button', { name: /Contacter le vendeur/i }).click()
     const contactDialog = buyerPage.getByRole('dialog', { name: /Contacter le vendeur/i })
     await contactDialog.getByRole('textbox', { name: /Votre message/i }).fill(contactMessage)
+    const notificationPromise = once<{ type?: string }>(sellerSocket, 'notification')
     await contactDialog.getByRole('button', { name: /^Envoyer$/i }).click()
     await expect(buyerPage).toHaveURL(/\/messages\?conv=\d+/, { timeout: 20_000 })
     conversationId = new URL(buyerPage.url()).searchParams.get('conv') ?? ''
     expect(conversationId).toMatch(/^\d+$/)
     await expect(buyerPage.getByText(contactMessage).first()).toBeVisible()
+    expect((await notificationPromise).type).toBe('new_message')
+
+    const joinedPromise = once<{ convId?: number }>(sellerSocket, 'joined_conversation')
+    sellerSocket.emit('join_conversation', conversationId)
+    expect((await joinedPromise).convId).toBe(Number(conversationId))
+
+    const liveMessage = 'Message temps réel QA reçu immédiatement'
+    const liveMessagePromise = once<{ content?: string }>(sellerSocket, 'new_message')
+    const sent = await buyerContext.request.post(`${backendUrl}/api/messages/conversations/${conversationId}`, {
+      headers: { Authorization: `Bearer ${buyerAccessToken}` },
+      data: { type: 'text', content: liveMessage },
+    })
+    expect(sent.status(), await sent.text()).toBe(201)
+    expect((await liveMessagePromise).content).toBe(liveMessage)
+
+    const previousSocketId = sellerSocket.id
+    const reconnectPromise = once(sellerSocket, 'connect')
+    sellerSocket.io.engine.close()
+    await reconnectPromise
+    expect(sellerSocket.id).toBeTruthy()
+    expect(sellerSocket.id).not.toBe(previousSocketId)
   } finally {
+    sellerSocket.disconnect()
+    buyerSocket.disconnect()
     await buyerContext.close()
   }
 
