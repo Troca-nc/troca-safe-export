@@ -13,7 +13,18 @@ const {
 process.env.JWT_SECRET = 'test_jwt_secret_minimum_64_chars_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
 
 // Mock du module database AVANT de charger auth.js
-const fakeUser = { id: 1, email: 'test@kalico.nc', prenom: 'Jean', nom: 'Test', is_admin: false, is_pro: false, deleted_at: null };
+const fakeUser = {
+  id: 1,
+  email: 'test@kalico.nc',
+  prenom: 'Jean',
+  nom: 'Test',
+  is_admin: false,
+  is_pro: false,
+  deleted_at: null,
+  auth_session_id: '123e4567-e89b-42d3-a456-426614174000',
+  auth_session_revoked_at: null,
+  auth_session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+};
 let mockRows = [fakeUser];
 const blacklistedTokens = new Set();
 

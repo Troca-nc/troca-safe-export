@@ -72,9 +72,7 @@ const loginSchema = Joi.object({
   turnstile_token: Joi.string().allow('').optional(),
 });
 
-const refreshSchema = Joi.object({
-  refresh_token: Joi.string().optional(),
-});
+const refreshSchema = Joi.object({}).unknown(false);
 
 const forgotSchema = Joi.object({
   identifier: Joi.string().trim().min(3).max(255).required(),

@@ -18,7 +18,7 @@ function source(relativePath) {
 }
 
 describe('auth session Web boundary', () => {
-  it('pose le refresh Web uniquement sur le chemin de refresh et efface le cookie historique', () => {
+  it('pose le refresh Web uniquement sur le chemin de refresh et expire le résidu racine', () => {
     const cookies = [];
     const res = {
       cookie(name, value, options) { cookies.push({ name, value, options }); return this; },
@@ -32,7 +32,7 @@ describe('auth session Web boundary', () => {
     assert.strictEqual(cookies[1].options.sameSite, 'strict');
   });
 
-  it('efface les deux chemins de cookie au logout', () => {
+  it('efface le cookie courant et tout résidu historique au logout', () => {
     const cookies = [];
     const res = { cookie(name, value, options) { cookies.push({ name, value, options }); return this; } };
     clearRefreshCookies(res);
@@ -62,11 +62,11 @@ describe('auth session Web boundary', () => {
   it('dérive la clé du limiteur depuis le sid signé et rejette un sid forgé', () => {
     const sessionId = '123e4567-e89b-12d3-a456-426614174000';
     const valid = generateTokens(7, { sessionId }).refreshToken;
-    const validReq = makeReq({ body: { refresh_token: valid }, ip: '192.0.2.1' });
+    const validReq = makeReq({ headers: { cookie: `kalico_refresh_token=${encodeURIComponent(valid)}` }, ip: '192.0.2.1' });
     prepareRefreshRateLimit(validReq, makeRes(), () => {});
     assert.strictEqual(validReq.refreshRateLimitKey, `session:${sessionId}`);
 
-    const forgedReq = makeReq({ body: { refresh_token: `${valid}forged` }, ip: '192.0.2.2' });
+    const forgedReq = makeReq({ headers: { cookie: `kalico_refresh_token=${encodeURIComponent(`${valid}forged`)}` }, ip: '192.0.2.2' });
     prepareRefreshRateLimit(forgedReq, makeRes(), () => {});
     assert.match(forgedReq.refreshRateLimitKey, /^invalid:/);
   });
@@ -105,24 +105,35 @@ describe('auth session Web boundary', () => {
     assert.match(accountService, /revokeAllUserSessionsWithClient\(client, userId, 'password_reset'\)/);
   });
 
-  it('conserve une migration additive et purge les jetons utilisés après expiration', () => {
-    const migration = fs.readFileSync(
+  it('clôt la migration additive après contrôle des familles', () => {
+    const additiveMigration = fs.readFileSync(
       path.join(__dirname, '..', '..', '..', 'database', 'migrations', '20261125_auth_session_families.sql'),
       'utf8'
     );
-    assert.match(migration, /CREATE TABLE IF NOT EXISTS auth_sessions/);
-    assert.match(migration, /ADD COLUMN IF NOT EXISTS session_id UUID DEFAULT NULL/);
-    assert.ok(!migration.includes('session_id SET NOT NULL'));
-    assert.match(migration, /DELETE FROM refresh_tokens WHERE expires_at < NOW\(\)/);
-    assert.match(migration, /DELETE FROM auth_sessions WHERE expires_at < NOW\(\)/);
-    assert.match(migration, /CREATE OR REPLACE FUNCTION attach_legacy_refresh_token_session\(\)/);
-    assert.match(migration, /BEFORE INSERT ON refresh_tokens/);
-    assert.match(migration, /IF NEW\.session_id IS NULL/);
+    const cleanupMigration = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'database', 'migrations', '20261129_enforce_auth_session_families.sql'),
+      'utf8'
+    );
+    assert.match(additiveMigration, /CREATE TABLE IF NOT EXISTS auth_sessions/);
+    assert.match(cleanupMigration, /WHERE session_id IS NULL/);
+    assert.match(cleanupMigration, /DROP TRIGGER IF EXISTS trg_attach_legacy_refresh_token_session/);
+    assert.match(cleanupMigration, /ALTER COLUMN session_id SET NOT NULL/);
+    assert.match(cleanupMigration, /FOREIGN KEY \(session_id\)/);
+    assert.match(cleanupMigration, /REFERENCES auth_sessions\(id\)/);
+    assert.match(cleanupMigration, /VALIDATE CONSTRAINT refresh_tokens_session_id_fkey/);
   });
 
   it('classe un jeton du mauvais type comme JWT invalide', () => {
-    const refreshToken = generateTokens(7).refreshToken;
+    const refreshToken = generateTokens(7, { sessionId: '123e4567-e89b-42d3-a456-426614174000' }).refreshToken;
     assert.throws(() => verifyAccessToken(refreshToken), (error) => error.name === 'JsonWebTokenError');
+  });
+
+  it('ignore tout refresh token envoyé dans le corps Web', () => {
+    const req = makeReq({ body: { refresh_token: 'token-interdit' }, ip: '192.0.2.3' });
+    prepareRefreshRateLimit(req, makeRes(), () => {});
+    assert.strictEqual(req.refreshToken, '');
+    assert.match(req.refreshRateLimitKey, /^invalid:/);
+    assert.match(source('routes/auth.js'), /const refreshSchema = Joi\.object\(\{\}\)\.unknown\(false\)/);
   });
 
   it('garde le contrat natif non monté et désactivé par défaut', () => {

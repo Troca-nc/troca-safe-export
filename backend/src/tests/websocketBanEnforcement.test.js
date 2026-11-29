@@ -4,14 +4,29 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { load } = require('./paymentTransactionHarness');
+const SESSION_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function harness({
-  user = { id: 7, prenom: 'Test', nom: 'User', banned_until: null },
+  user = {
+    id: 7,
+    prenom: 'Test',
+    nom: 'User',
+    banned_until: null,
+    auth_session_id: SESSION_ID,
+    auth_session_revoked_at: null,
+    auth_session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  },
   token = 'valid',
-  payload = { sub: 7 },
+  payload = { sub: 7, sid: SESSION_ID },
   blacklisted = false,
   queryError = false,
 } = {}) {
+  const sessionUser = user && {
+    auth_session_id: payload.sid,
+    auth_session_revoked_at: null,
+    auth_session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    ...user,
+  };
   let authMiddleware;
   let connectionHandler;
   const online = [];
@@ -30,9 +45,9 @@ function harness({
       async query(sql, params) {
         queries.push({ sql, params: Array.from(params) });
         assert.match(sql, /FROM users u/);
-        assert.deepStrictEqual(Array.from(params), [7, payload.sid || null]);
+        assert.deepStrictEqual(Array.from(params), [7, payload.sid]);
         if (queryError) throw new Error('Synthetic DB failure');
-        return { rows: user ? [user] : [] };
+        return { rows: sessionUser ? [sessionUser] : [] };
       },
     },
     './authAccountService': { isAccessTokenBlacklisted: async () => blacklisted },
