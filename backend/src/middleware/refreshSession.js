@@ -1,13 +1,8 @@
 'use strict';
 
-const crypto = require('crypto');
 const { verifyRefreshToken } = require('../config/jwt');
 const { readRefreshToken } = require('../config/authCookies');
 const { getTrustedClientIp } = require('../utils/clientIp');
-
-function hashKey(value) {
-  return crypto.createHash('sha256').update(String(value || '')).digest('hex');
-}
 
 function prepareRefreshRateLimit(req, _res, next) {
   const refreshToken = readRefreshToken(req);
@@ -20,9 +15,7 @@ function prepareRefreshRateLimit(req, _res, next) {
   try {
     const payload = verifyRefreshToken(refreshToken);
     req.refreshTokenPayload = payload;
-    req.refreshRateLimitKey = payload.sid
-      ? `session:${String(payload.sid)}`
-      : `legacy:${hashKey(refreshToken)}`;
+    req.refreshRateLimitKey = `session:${String(payload.sid)}`;
   } catch {
     req.refreshRateLimitKey = `invalid:${getTrustedClientIp(req)}`;
   }

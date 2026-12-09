@@ -3,16 +3,23 @@
 const assert = require('assert');
 const { load } = require('./paymentTransactionHarness');
 const { applyCurrentProEntitlement } = require('../services/proEntitlementService');
+const SESSION_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function harness({ env = 'development', user = { id: 7, deleted_at: null, banned_until: null }, queryError = false } = {}) {
   const queries = [];
+  const sessionUser = user && {
+    auth_session_id: SESSION_ID,
+    auth_session_revoked_at: null,
+    auth_session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    ...user,
+  };
   const auth = load('middleware/auth.js', {
-    '../config/jwt': { verifyAccessToken: () => ({ sub: 7 }) },
+    '../config/jwt': { verifyAccessToken: () => ({ sub: 7, sid: SESSION_ID }) },
     '../config/database': {
       async query(sql, params) {
         queries.push({ sql, params: Array.from(params) });
         if (queryError) throw new Error('Synthetic database failure');
-        return { rows: user ? [user] : [] };
+        return { rows: sessionUser ? [sessionUser] : [] };
       },
     },
     '../services/authAccountService': { isAccessTokenBlacklisted: async () => false },

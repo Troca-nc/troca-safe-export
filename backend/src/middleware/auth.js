@@ -46,7 +46,7 @@ const authenticate = async (req, res, next) => {
        LEFT JOIN auth_sessions session
          ON session.id = $2 AND session.user_id = u.id
        WHERE u.id = $1`,
-      [payload.sub, payload.sid || null]
+      [payload.sub, payload.sid]
     );
     const user = result.rows[0];
 
@@ -56,11 +56,11 @@ const authenticate = async (req, res, next) => {
     if (user.auth_invalid_before && Number(payload.iat || 0) * 1000 <= new Date(user.auth_invalid_before).getTime()) {
       return res.status(401).json({ error: 'Session révoquée.', code: 'SESSION_REVOKED' });
     }
-    if (payload.sid && (
+    if (
       !user.auth_session_id
       || user.auth_session_revoked_at
       || new Date(user.auth_session_expires_at).getTime() <= Date.now()
-    )) {
+    ) {
       return res.status(401).json({ error: 'Session révoquée.', code: 'SESSION_REVOKED' });
     }
 
@@ -109,18 +109,18 @@ const optionalAuth = async (req, res, next) => {
        LEFT JOIN auth_sessions session
          ON session.id = $2 AND session.user_id = u.id
        WHERE u.id = $1 AND u.deleted_at IS NULL`,
-      [payload.sub, payload.sid || null]
+      [payload.sub, payload.sid]
     );
     const user = result.rows[0] || null;
     const credentialsRevoked = Boolean(
       user?.auth_invalid_before
       && Number(payload.iat || 0) * 1000 <= new Date(user.auth_invalid_before).getTime()
     );
-    const sessionRevoked = Boolean(payload.sid && (
+    const sessionRevoked = Boolean(
       !user?.auth_session_id
       || user.auth_session_revoked_at
       || new Date(user.auth_session_expires_at).getTime() <= Date.now()
-    ));
+    );
     req.user = !user || credentialsRevoked || sessionRevoked || (user.banned_until && new Date(user.banned_until) > new Date())
       ? null
       : applyCurrentProEntitlement(user);

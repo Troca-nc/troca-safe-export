@@ -54,6 +54,19 @@ function getRefreshExpiresMs() {
   return parseDurationToMs(getRefreshExpires());
 }
 
+function normalizeSessionId(sessionId) {
+  const normalized = String(sessionId || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalized)) {
+    throw new jwt.JsonWebTokenError('Claim de session invalide');
+  }
+  return normalized;
+}
+
+function requireSessionClaim(payload) {
+  payload.sid = normalizeSessionId(payload.sid);
+  return payload;
+}
+
 /**
  * Génère un access token + refresh token pour un utilisateur
  */
@@ -65,7 +78,7 @@ const generateTokens = (userId, options = {}) => {
   const accessJti = crypto.randomUUID();
   const refreshJti = crypto.randomUUID();
 
-  const sessionClaims = options.sessionId ? { sid: String(options.sessionId) } : {};
+  const sessionClaims = { sid: normalizeSessionId(options.sessionId) };
 
   const accessToken = jwt.sign(
     { sub: userId, type: 'access', ...sessionClaims },
@@ -91,7 +104,7 @@ const generateTokens = (userId, options = {}) => {
 const verifyAccessToken = (token) => {
   const payload = jwt.verify(token, getAccessSecret());
   if (payload.type !== 'access') throw new jwt.JsonWebTokenError('Type de token invalide');
-  return payload;
+  return requireSessionClaim(payload);
 };
 
 /**
@@ -100,7 +113,7 @@ const verifyAccessToken = (token) => {
 const verifyRefreshToken = (token) => {
   const payload = jwt.verify(token, getRefreshSecret());
   if (payload.type !== 'refresh') throw new jwt.JsonWebTokenError('Type de token invalide');
-  return payload;
+  return requireSessionClaim(payload);
 };
 
 module.exports = {
