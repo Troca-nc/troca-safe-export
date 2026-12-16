@@ -52,4 +52,5 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kalico.nc'
 export const SITE_NAME = 'Kalico'
 export const SITE_LOCALE = 'fr_NC'
 export const SITE_TWITTER = '@KalicoNC'
+export const FACEBOOK_PAGE_URL = 'https://www.facebook.com/profile.php?id=61597375751833'
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.jpg`

@@ -4,6 +4,8 @@ import { useCallback } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Facebook } from 'lucide-react'
+import { FACEBOOK_PAGE_URL } from '@/types/seo.types'
 
 const FOOTER_COLUMNS = [
   {
@@ -55,6 +57,10 @@ export default function FooterV2() {
           <nav className="flex flex-wrap gap-x-6 gap-y-3 text-meta" aria-label="Liens de pied de page">
             <Link href="/cgu" className="min-h-11 py-3 text-cream/75 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">Troquer en sécurité</Link>
             <Link href="/cgu" className="min-h-11 py-3 text-cream/75 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">CGU</Link>
+            <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" aria-label="Kalico NC sur Facebook" className="inline-flex min-h-11 min-w-11 items-center gap-2 py-3 text-cream/75 transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              <Facebook className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Facebook
+            </a>
             <a href="mailto:contact@kalico.nc" className="min-h-11 py-3 text-cream/75 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">contact@kalico.nc</a>
           </nav>
         </div>
@@ -84,9 +90,15 @@ export default function FooterV2() {
                   </Link>
                 ))}
                 {column.title === 'Kalico' ? (
-                  <button type="button" onClick={openCookieBanner} className="min-h-11 py-2.5 text-left text-[15px] text-cream/80 transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-                    Cookies
-                  </button>
+                  <>
+                    <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" aria-label="Kalico NC sur Facebook" className="inline-flex min-h-11 min-w-11 items-center gap-2 py-2.5 text-[15px] text-cream/80 transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                      <Facebook className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Facebook
+                    </a>
+                    <button type="button" onClick={openCookieBanner} className="min-h-11 py-2.5 text-left text-[15px] text-cream/80 transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                      Cookies
+                    </button>
+                  </>
                 ) : null}
               </div>
             </div>

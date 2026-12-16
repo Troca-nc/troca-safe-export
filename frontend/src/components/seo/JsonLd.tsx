@@ -1,4 +1,4 @@
-import { SITE_URL } from '@/types/seo.types'
+import { FACEBOOK_PAGE_URL, SITE_URL } from '@/types/seo.types'
 
 interface JsonLdProps {
   data: Record<string, unknown> | Record<string, unknown>[]
@@ -28,7 +28,7 @@ export function buildOrganizationSchema() {
       email: 'contact@kalico.nc',
       availableLanguage: 'French',
     },
-    sameAs: ['https://www.facebook.com/KalicoNC', 'https://www.instagram.com/KalicoNC'],
+    sameAs: [FACEBOOK_PAGE_URL],
   }
 }
 
