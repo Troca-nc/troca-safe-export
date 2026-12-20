@@ -259,7 +259,7 @@ async function sendAlertEmail(to, prenom, alert, annonces) {
   const annonceCards = annonces.slice(0, 5).map((a) => `
     <div style="border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px;margin-bottom:12px;">
       <a href="${BASE_URL()}/annonces/${a.id}" style="font-weight:600;color:#2563eb;text-decoration:none;font-size:15px;">${a.titre}</a>
-      <p style="margin:6px 0 0;color:#374151;">${a.prix_xpf ? `${a.prix_xpf.toLocaleString('fr-NC')} XPF` : 'Prix à débattre'} · ${a.commune || ''}</p>
+      <p style="margin:6px 0 0;color:#374151;">${a.prix != null ? `${Number(a.prix).toLocaleString('fr-NC')} XPF` : 'Prix à débattre'} · ${a.commune || ''}</p>
     </div>
   `).join('');
 

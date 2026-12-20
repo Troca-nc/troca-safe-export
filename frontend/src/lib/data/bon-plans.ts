@@ -85,7 +85,7 @@ function normalizeBusiness(value: unknown): BonPlanBusiness | null {
   }
 }
 
-function normalizeEvent(value: unknown): LocalEvent | null {
+export function normalizeEvent(value: unknown): LocalEvent | null {
   const item = asRecord(value)
   const id = asText(item.id) || (typeof item.id === 'number' ? String(item.id) : '')
   const title = asText(item.title)
@@ -134,6 +134,14 @@ export async function getUpcomingEvents(limit = 4): Promise<LocalEvent[]> {
         .slice(0, limit)
     },
   )
+}
+
+export function normalizeUpcomingEvents(value: unknown, limit = 4): LocalEvent[] {
+  return extractRows(value)
+    .map(normalizeEvent)
+    .filter((item): item is LocalEvent => Boolean(item) && !isPastEvent(item.dateIso))
+    .sort((left, right) => left.dateIso.localeCompare(right.dateIso))
+    .slice(0, limit)
 }
 
 export async function getBonsPlansPageData(): Promise<BonsPlansPageData> {

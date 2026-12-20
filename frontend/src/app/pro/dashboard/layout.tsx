@@ -25,6 +25,7 @@ import {
   QrCode,
 } from 'lucide-react'
 import { loginHref } from '@/lib/authRedirect'
+import { PRO_ADVERTISING_ENABLED } from '@/lib/features'
 
 import { useAuthStore } from '@/store/authStore'
 import Header from '@/components/layout/Header'
@@ -47,7 +48,7 @@ const NAV_ITEMS = [
   { href: '/pro/dashboard/envoi-livraison', label: 'Envoi & Livraison', icon: Truck },
   { href: '/pro/[id]', label: 'Ma vitrine', icon: Building2 },
   { href: '/pro/dashboard/parametres', label: 'Paramètres Pro', icon: Settings2 },
-] as const
+].filter((item) => PRO_ADVERTISING_ENABLED || item.href !== '/pro/dashboard/publicite')
 
 function isActivePath(pathname: string, href: string) {
   if (href === '/pro/[id]') return pathname.startsWith('/pro/') && pathname !== '/pro' && !pathname.startsWith('/pro/dashboard')

@@ -30,7 +30,7 @@ function asText(value: unknown) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-function normalizeListing(value: unknown): HomeListing | null {
+export function normalizeHomeListing(value: unknown): HomeListing | null {
   const item = asRecord(value)
   const id = asText(item.id) || (typeof item.id === 'number' ? String(item.id) : '')
   const title = asText(item.title) || asText(item.titre)
@@ -70,7 +70,7 @@ function normalizeListing(value: unknown): HomeListing | null {
   }
 }
 
-function normalizePro(value: unknown): HomePro | null {
+export function normalizeHomePro(value: unknown): HomePro | null {
   const item = asRecord(value)
   const id = asText(item.id) || (typeof item.id === 'number' ? String(item.id) : '')
   const displayName = asText(item.display_name ?? item.pro_company_name)
@@ -106,7 +106,12 @@ export function getHomeNavigation(): HomeNavigation {
 
 export async function getHomeCommunes(): Promise<HomeCommune[]> {
   const response = await metaApi.getCommunes()
-  const provinces = Array.isArray(response.data?.data) ? response.data.data : []
+  return normalizeHomeCommunes(response.data)
+}
+
+export function normalizeHomeCommunes(payload: unknown): HomeCommune[] {
+  const body = asRecord(payload)
+  const provinces = Array.isArray(body.data) ? body.data : []
   const communes: HomeCommune[] = provinces.flatMap((province) => {
     const values = asRecord(province).communes
     return Array.isArray(values) ? values : []
@@ -122,7 +127,11 @@ export async function getHomeCommunes(): Promise<HomeCommune[]> {
 
 export async function getHomePlatformStats(): Promise<HomePlatformStats> {
   const response = await statsApi.getPlatform()
-  const payload = asRecord(response.data)
+  return normalizeHomePlatformStats(response.data)
+}
+
+export function normalizeHomePlatformStats(value: unknown): HomePlatformStats {
+  const payload = asRecord(value)
   return {
     membersCount: asCount(payload.members_count),
     listingsCount: asCount(payload.listings_count),
@@ -135,7 +144,7 @@ export async function getHomeListings(): Promise<HomeListing[]> {
     async () => {
       const response = await listingsApi.search({ limit: 8, sort: 'date' })
       const values = Array.isArray(response.data?.data) ? response.data.data : []
-      return values.map(normalizeListing).filter((listing): listing is HomeListing => Boolean(listing))
+      return values.map(normalizeHomeListing).filter((listing): listing is HomeListing => Boolean(listing))
     },
   )
 }
@@ -146,7 +155,7 @@ export async function getHomePros(): Promise<HomePro[]> {
     async () => {
       const response = await proApi.list({ limit: 4, page: 1 })
       const values = Array.isArray(response.data?.data) ? response.data.data : []
-      return values.map(normalizePro).filter((pro): pro is HomePro => Boolean(pro)).slice(0, 4)
+      return values.map(normalizeHomePro).filter((pro): pro is HomePro => Boolean(pro)).slice(0, 4)
     },
   )
 }

@@ -14,7 +14,6 @@ const { authenticate } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { messageLimiter } = require('../middleware/rateLimit');
 const { emitNewMessage, emitConversationRead } = require('../services/websocketServer');
-const { sendNewMessageEmail } = require('../services/emailService');
 const { sendPushToUser } = require('../services/pushService');
 const { notifyNewMessage } = require('../services/notificationService');
 const { maybeSendAutoReply } = require('../services/autoReplyService');
@@ -158,7 +157,6 @@ router.post('/conversations', messageLimiter, validate({ body: startConversation
     emitNewMessage(result.conversationId, { ...result.message, conversation_id: result.conversationId }, result.sellerId);
     loadMessageNotificationTarget(result.conversationId, result.sellerId).then((target) => {
       if (!target) return;
-      sendNewMessageEmail(target.email, target.prenom, sender, target.titre, result.conversationId, result.sellerId).catch(() => {});
       sendPushToUser(result.sellerId, {
         title: `💬 ${sender}`,
         body: result.message.content?.slice(0, 100) || 'Nouveau message',
@@ -197,7 +195,6 @@ router.post('/conversations/:id', messageLimiter, validate({ body: sendMessageSc
       loadMessageNotificationTarget(id, result.recipientId).then((target) => {
         if (!target) return;
 
-        sendNewMessageEmail(target.email, target.prenom, sender, target.titre, id, result.recipientId).catch(() => {});
         const notificationBody = result.message.type === 'audio'
           ? 'Nouveau message vocal'
           : result.message.type === 'photo'

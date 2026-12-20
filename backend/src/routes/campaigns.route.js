@@ -8,6 +8,7 @@ const { authenticate } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { paymentLimiter } = require('../middleware/rateLimit');
 const { isConfiguredValue } = require('../config/env');
+const { isProAdvertisingEnabled } = require('../config/features');
 const { query } = require('../config/database');
 const payplug = require('../services/payplugService');
 const { getOrCreateStripeCustomer } = require('../services/paymentHelpers');
@@ -54,7 +55,7 @@ const weeklySelectionSchema = Joi.object({
 });
 
 router.get('/public/config', (_req, res) => {
-  return res.json({ data: getPublicCampaignConfig() });
+  return res.json({ data: { enabled: isProAdvertisingEnabled(), ...getPublicCampaignConfig() } });
 });
 
 function buildCampaignPricing(value) {
@@ -156,7 +157,12 @@ router.get('/admin', authenticate, async (req, res, next) => {
   }
 });
 
-router.post('/', authenticate, paymentLimiter, validate({ body: campaignSchema }), async (req, res, next) => {
+router.post('/', (req, res, next) => {
+  if (!isProAdvertisingEnabled()) {
+    return res.status(404).json({ error: 'La publicité professionnelle n’est pas disponible.' });
+  }
+  return next();
+}, authenticate, paymentLimiter, validate({ body: campaignSchema }), async (req, res, next) => {
   try {
     const value = req.body || {};
     const pricing = buildCampaignPricing(value);

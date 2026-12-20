@@ -184,12 +184,13 @@ export function generateAnnonceMetadata(annonce: AnnonceMetaInput): Metadata {
 }
 
 export function generateProfilMetadata(
-  user: { prenom: string; nom: string; nb_annonces: number; commune?: string },
+  user: { prenom: string; nom: string; nb_annonces: number; commune?: string; imageUrl?: string },
   profileUrl: string = `${SITE_URL}/profil`,
 ): Metadata {
   const name = `${user.prenom} ${user.nom}`
   const title = `${name} - ${user.nb_annonces} annonce${user.nb_annonces > 1 ? 's' : ''} sur Kalico`
   const description = `Consultez les ${user.nb_annonces} annonce${user.nb_annonces > 1 ? 's' : ''} de ${name}${user.commune ? ` à ${user.commune}` : ''} sur Kalico, la plateforme de petites annonces NC.`
+  const image = user.imageUrl || DEFAULT_OG_IMAGE
 
   return {
     title,
@@ -202,13 +203,13 @@ export function generateProfilMetadata(
       siteName: SITE_NAME,
       locale: SITE_LOCALE,
       type: 'profile',
-      images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: title }],
+      images: [{ url: image, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [DEFAULT_OG_IMAGE],
+      images: [image],
       site: SITE_TWITTER,
     },
   }

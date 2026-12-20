@@ -13,6 +13,7 @@ function harness({ conversation = { id: 42, buyer_id: 7, seller_id: 8, conversat
   let calls = 0;
   const service = load('services/messageConversationService.js', {
     path: {}, fs: { promises: {} }, './messagePresentation': {}, './sellerInsightsService': {},
+    './messageEmailOutboxService': { enqueueMessageEmail: async () => {} },
     '../config/database': {
       withTransaction() { throw new Error('Unexpected transaction'); },
       async query(sql, params) {

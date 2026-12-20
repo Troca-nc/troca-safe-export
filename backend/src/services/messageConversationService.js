@@ -11,6 +11,7 @@ const {
   mapMessageRow,
 } = require('./messagePresentation');
 const { getSellerResponseTime } = require('./sellerInsightsService');
+const { enqueueMessageEmail } = require('./messageEmailOutboxService');
 
 function createHttpError(status, message) {
   const err = new Error(message);
@@ -416,6 +417,12 @@ async function startConversation(userId, listingId, message) {
       RETURNING id, content, created_at, type, sender_id
     `, [conversationId, userId, message]);
 
+    await enqueueMessageEmail(client, {
+      messageId: msg.rows[0].id,
+      conversationId,
+      recipientUserId: listing.user_id,
+    });
+
     return {
       conversationId,
       message: mapMessageRow(msg.rows[0], conversationId, userId),
@@ -465,6 +472,11 @@ async function startEventConversation(userId, eventId, message) {
        RETURNING id, content, created_at, type, sender_id`,
       [conversationId, userId, message]
     );
+    await enqueueMessageEmail(client, {
+      messageId: msg.rows[0].id,
+      conversationId,
+      recipientUserId: event.organizer_id,
+    });
     return {
       conversationId,
       message: mapMessageRow(msg.rows[0], conversationId, userId),
@@ -483,6 +495,9 @@ async function appendConversationMessage(userId, conversationId, payload) {
   if (!conv.rows[0]) {
     throw createHttpError(403, 'Conversation introuvable');
   }
+  const recipientId = Number(conv.rows[0].buyer_id) === Number(userId)
+    ? conv.rows[0].seller_id
+    : conv.rows[0].buyer_id;
 
   const type = payload.type || 'text';
   let content = payload.content || '';
@@ -558,12 +573,14 @@ async function appendConversationMessage(userId, conversationId, payload) {
       [conversationId]
     );
 
+    await enqueueMessageEmail(client, {
+      messageId: msg.rows[0].id,
+      conversationId,
+      recipientUserId: recipientId,
+    });
+
     return msg.rows[0];
   });
-
-  const recipientId = Number(conv.rows[0].buyer_id) === Number(userId)
-    ? conv.rows[0].seller_id
-    : conv.rows[0].buyer_id;
 
   return {
     message: mapMessageRow(result, conversationId, userId),

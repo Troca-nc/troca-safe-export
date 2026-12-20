@@ -55,7 +55,7 @@ export default function PublicProfilePage() {
           profile.nb_annonces ? `${profile.nb_annonces} annonce${profile.nb_annonces > 1 ? 's' : ''}` : null,
         ].filter(Boolean).join(' • '),
         url: `${SITE_URL}/profil/${id}`,
-        imageUrl: null,
+        imageUrl: listings[0]?.cover_image ?? listings[0]?.cover_image_thumbnail ?? listings[0]?.images?.[0]?.url ?? null,
       }
     : null
 

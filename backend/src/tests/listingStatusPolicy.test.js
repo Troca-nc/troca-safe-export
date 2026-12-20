@@ -32,4 +32,15 @@ describe('Listing status policy', () => {
     assert.ok(putRoute.includes('value.status !== undefined && !req.user.is_admin'));
     assert.ok(source.includes('canChangeListingStatus(listing.status, nextStatus'));
   });
+
+  it('isole le repli photo au propriétaire d’une annonce active', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'routes', 'annonces.js'), 'utf8');
+    const start = source.indexOf("router.post('/:id/photo-upload-failed'");
+    const end = source.indexOf("router.patch('/:id/status'", start);
+    const route = source.slice(start, end);
+    assert.ok(start > 0);
+    assert.match(route, /user_id = \$2/);
+    assert.match(route, /status = 'active'/);
+    assert.match(route, /SET status = 'pending'/);
+  });
 });

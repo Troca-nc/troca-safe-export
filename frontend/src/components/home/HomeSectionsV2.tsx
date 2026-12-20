@@ -180,8 +180,11 @@ export function RecentListingsSection({
       {loading ? <ListingGridSkeleton count={8} /> : null}
       {!loading && error ? <ErrorState message="Impossible de charger les annonces." onRetry={onRetry} /> : null}
       {!loading && !error && listings.length === 0 ? (
-        <div className="rounded-card border border-dashed border-warm-border bg-cream-surface px-6 py-14 text-center text-body text-ink/65">
-          Aucune annonce pour l&apos;instant
+        <div className="rounded-card border border-dashed border-warm-border bg-cream-surface px-6 py-14 text-center">
+          <p className="m-0 text-body text-ink/65">Aucune annonce pour l&apos;instant.</p>
+          <Link href="/annonces/nouvelle" className="mt-5 inline-flex min-h-11 items-center rounded-control bg-accent-strong px-4 text-label font-semibold text-cream-surface">
+            Publier la première annonce
+          </Link>
         </div>
       ) : null}
       {!loading && !error && listings.length > 0 ? (
@@ -345,8 +348,11 @@ export function LocalProsSection({
       ) : null}
       {!loading && error ? <ErrorState message="Impossible de charger les professionnels." onRetry={onRetry} /> : null}
       {!loading && !error && pros.length === 0 ? (
-        <div className="rounded-card border border-dashed border-warm-border bg-cream-surface px-6 py-14 text-center text-body text-ink/65">
-          Aucun professionnel mis en avant pour l&apos;instant
+        <div className="rounded-card border border-dashed border-warm-border bg-cream-surface px-6 py-14 text-center">
+          <p className="m-0 text-body text-ink/65">Aucun professionnel mis en avant pour l&apos;instant.</p>
+          <Link href="/pro" className="mt-5 inline-flex min-h-11 items-center rounded-control bg-accent-strong px-4 text-label font-semibold text-cream-surface">
+            Présenter votre activité
+          </Link>
         </div>
       ) : null}
       {!loading && !error && pros.length > 0 ? (

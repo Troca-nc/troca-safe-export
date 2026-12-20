@@ -31,6 +31,7 @@ const SUITES = [
   './conversationReadAccess.test',
   './conversationOffersAccess.test',
   './conversationMessageAccess.test',
+  './messageEmailOutboxService.test',
   './eventPublicationRules.test',
   './eventPublicationCreation.test',
   './eventOwnerListing.test',

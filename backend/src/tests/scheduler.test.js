@@ -26,7 +26,10 @@ require.cache[require.resolve('../services/emailService')] = {
   id: require.resolve('../services/emailService'),
   loaded: true,
   exports: {
-    sendAlertEmail:    async (to, prenom, alert, annonces) => { sentAlertEmails.push({ to, alert, count: annonces.length }); },
+    sendAlertEmail:    async (to, prenom, alert, annonces) => {
+      sentAlertEmails.push({ to, alert, count: annonces.length });
+      return { accepted: [to] };
+    },
     sendResetEmail:    async () => {},
     sendWelcomeEmail:  async () => {},
     sendNewMessageEmail: async () => {},
@@ -134,7 +137,7 @@ describe('scheduler — matchImmediateAlerts', () => {
   it('ne fait rien si aucune alerte immediate', async () => {
     sentAlertEmails.length = 0;
     dbAlertRows = [];
-    await matchImmediateAlerts({ id: 1, titre: 'iPhone', user_id: 2, prix_xpf: 120000 });
+    await matchImmediateAlerts({ id: 1, titre: 'iPhone', user_id: 2, prix: 120000 });
     assert.strictEqual(sentAlertEmails.length, 0);
   });
 
@@ -144,7 +147,7 @@ describe('scheduler — matchImmediateAlerts', () => {
       id: 1, user_id: 2, label: 'iPhone', filters: JSON.stringify({ q: 'iPhone' }),
       unsubscribe_token: 'tok', last_sent_at: null, email: 'u@test.nc', prenom: 'Marie',
     }];
-    await matchImmediateAlerts({ id: 10, titre: 'iPhone 14 Pro', user_id: 99, prix_xpf: 120000 });
+    await matchImmediateAlerts({ id: 10, titre: 'iPhone 14 Pro', user_id: 99, prix: 120000 });
     assert.strictEqual(sentAlertEmails.length, 1);
     assert.strictEqual(sentAlertEmails[0].to, 'u@test.nc');
     const raw = sentAlertEmails[0].alert.unsubscribe_token;
@@ -160,7 +163,7 @@ describe('scheduler — matchImmediateAlerts', () => {
       unsubscribe_token: 'tok2', last_sent_at: null, email: 'seller@test.nc', prenom: 'Paul',
     }];
     // user_id de l'annonce = user_id de l'alerte → ne pas notifier
-    await matchImmediateAlerts({ id: 11, titre: 'iPhone 14', user_id: 5, prix_xpf: 50000 });
+    await matchImmediateAlerts({ id: 11, titre: 'iPhone 14', user_id: 5, prix: 50000 });
     assert.strictEqual(sentAlertEmails.length, 0);
   });
 
@@ -171,7 +174,7 @@ describe('scheduler — matchImmediateAlerts', () => {
       unsubscribe_token: 'tok3', last_sent_at: null, email: 'bargain@test.nc', prenom: 'Luc',
     }];
     // Prix trop élevé → pas de match
-    await matchImmediateAlerts({ id: 12, titre: 'vélo de route', user_id: 99, prix_xpf: 80000 });
+    await matchImmediateAlerts({ id: 12, titre: 'vélo de route', user_id: 99, prix: 80000 });
     assert.strictEqual(sentAlertEmails.length, 0);
   });
 });

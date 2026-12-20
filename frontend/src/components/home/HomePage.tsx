@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 
 import Header from '@/components/layout/Header'
 import WelcomeToast from '@/components/onboarding/WelcomeToast'
@@ -17,27 +17,28 @@ import {
 import CategoryGridSection from '@/components/home/CategoryGridSection'
 import { trackEvent } from '@/lib/analytics'
 import { getUpcomingEvents } from '@/lib/data/bon-plans'
-import { getHomeCommunes, getHomeListings, getHomeNavigation, getHomePlatformStats, getHomePros } from '@/lib/data/home'
+import { getHomeListings, getHomeNavigation, getHomePros } from '@/lib/data/home'
+import type { HomeInitialData } from '@/lib/data/serverHome'
 import type { LocalEvent } from '@/types/bon-plans'
 import type { HomeCommune, HomeListing, HomePlatformStats, HomePro } from '@/types/home'
 
 const navigation = getHomeNavigation()
 
-export default function HomePage() {
+export default function HomePage({ initialData }: { initialData: HomeInitialData }) {
   const router = useRouter()
   const [q, setQ] = useState('')
   const [communeSlug, setCommuneSlug] = useState('')
-  const [communes, setCommunes] = useState<HomeCommune[]>([])
-  const [platformStats, setPlatformStats] = useState<HomePlatformStats | null>(null)
-  const [listings, setListings] = useState<HomeListing[]>([])
-  const [listingsLoading, setListingsLoading] = useState(true)
-  const [listingsError, setListingsError] = useState(false)
-  const [events, setEvents] = useState<LocalEvent[]>([])
-  const [eventsLoading, setEventsLoading] = useState(true)
-  const [eventsError, setEventsError] = useState(false)
-  const [pros, setPros] = useState<HomePro[]>([])
-  const [prosLoading, setProsLoading] = useState(true)
-  const [prosError, setProsError] = useState(false)
+  const [communes] = useState<HomeCommune[]>(initialData.communes.data)
+  const [platformStats] = useState<HomePlatformStats | null>(initialData.platformStats.data)
+  const [listings, setListings] = useState<HomeListing[]>(initialData.listings.data)
+  const [listingsLoading, setListingsLoading] = useState(false)
+  const [listingsError, setListingsError] = useState(initialData.listings.error)
+  const [events, setEvents] = useState<LocalEvent[]>(initialData.events.data)
+  const [eventsLoading, setEventsLoading] = useState(false)
+  const [eventsError, setEventsError] = useState(initialData.events.error)
+  const [pros, setPros] = useState<HomePro[]>(initialData.pros.data)
+  const [prosLoading, setProsLoading] = useState(false)
+  const [prosError, setProsError] = useState(initialData.pros.error)
 
   const quickCategories = useMemo(() => navigation.categories.slice(0, 5), [])
 
@@ -79,30 +80,6 @@ export default function HomePage() {
       setEventsLoading(false)
     }
   }, [])
-
-  const loadPlatformStats = useCallback(async () => {
-    try {
-      setPlatformStats(await getHomePlatformStats())
-    } catch {
-      setPlatformStats(null)
-    }
-  }, [])
-
-  const loadCommunes = useCallback(async () => {
-    try {
-      setCommunes(await getHomeCommunes())
-    } catch {
-      setCommunes([])
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadListings()
-    void loadEvents()
-    void loadPros()
-    void loadPlatformStats()
-    void loadCommunes()
-  }, [loadCommunes, loadEvents, loadListings, loadPlatformStats, loadPros])
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

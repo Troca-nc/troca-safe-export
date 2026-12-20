@@ -131,6 +131,18 @@ export default function ShareSheet({ content, variant = 'full', label = 'Partage
             <button
               type="button"
               role="menuitem"
+              onClick={() => openExternal(share.facebook, 'facebook')}
+              className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-night/8 bg-sand/35 px-3 py-3 text-center transition-colors hover:border-kalico-blue/25 hover:bg-kalico-blue/5"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-kalico-blue text-cream-surface">
+                <Facebook size={17} />
+              </span>
+              <span className="text-sm font-semibold text-night">Facebook</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
               onClick={() => openExternal(share.email, 'email')}
               className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-night/8 bg-sand/35 px-3 py-3 text-center transition-colors hover:border-kalico-blue/25 hover:bg-kalico-blue/5"
             >

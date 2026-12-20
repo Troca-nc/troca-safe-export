@@ -930,6 +930,31 @@ router.patch('/:id/mark-given', authenticate, async (req, res, next) => {
   }
 });
 
+router.post('/:id/photo-upload-failed', authenticate, async (req, res, next) => {
+  try {
+    const result = await query(
+      `UPDATE annonces
+       SET status = 'pending',
+           updated_at = NOW(),
+           metadata = COALESCE(metadata, '{}'::jsonb)
+             || jsonb_build_object('photo_upload_failed_at', NOW()::text)
+       WHERE id = $1
+         AND user_id = $2
+         AND status = 'active'
+         AND deleted_at IS NULL
+       RETURNING id, status`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rows[0]) {
+      return res.status(409).json({ error: 'L’annonce ne peut pas être replacée en brouillon.' });
+    }
+    void clearListCache();
+    return res.json({ data: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.patch('/:id/status', authenticate, async (req, res, next) => {
   try {
     const nextStatus = String(req.body?.status || '').trim().toLowerCase();

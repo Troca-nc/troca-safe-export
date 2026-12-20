@@ -859,7 +859,8 @@ async function runAlertJob(frequency) {
         const prefs = await ensureNotificationPreferences(alert.user_id).catch(() => null);
 
         alert.unsubscribe_token = await issueSearchAlertUnsubscribeToken(alert.id);
-        await sendAlertEmail(alert.email, alert.prenom, alert, annonces);
+        const emailResult = await sendAlertEmail(alert.email, alert.prenom, alert, annonces);
+        if (!emailResult) continue;
 
         await notifySearchAlert(
           alert.user_id,
@@ -886,7 +887,7 @@ async function runAlertJob(frequency) {
             INSERT INTO alert_sent_log (alert_id, annonce_id)
             VALUES ($1, $2)
             ON CONFLICT (alert_id, annonce_id) DO NOTHING
-          `, [alert.id, a.id]).catch(() => {});
+          `, [alert.id, a.id]);
         }
 
         // Mettre à jour last_sent_at et nb_results
@@ -946,11 +947,11 @@ async function matchAlerteAnnonces(alert) {
     params.push(filters.commune_id);
   }
   if (filters.price_min != null || filters.prix_min != null) {
-    conditions.push(`a.prix_xpf >= $${idx++}`);
+    conditions.push(`a.prix >= $${idx++}`);
     params.push(filters.price_min ?? filters.prix_min);
   }
   if (filters.price_max != null || filters.prix_max != null) {
-    conditions.push(`a.prix_xpf <= $${idx++}`);
+    conditions.push(`a.prix <= $${idx++}`);
     params.push(filters.price_max ?? filters.prix_max);
   }
   if (filters.condition) {
@@ -962,7 +963,7 @@ async function matchAlerteAnnonces(alert) {
   }
 
   const result = await query(`
-    SELECT a.id, a.titre, a.prix_xpf, c.nom AS commune
+    SELECT a.id, a.titre, a.prix, c.name AS commune
     FROM annonces a
     LEFT JOIN communes c ON c.id = a.commune_id
     WHERE ${conditions.join(' AND ')}
@@ -991,56 +992,62 @@ async function matchImmediateAlerts(annonce) {
     `, [annonce.user_id]);
 
     for (const alert of alerts.rows) {
-      if (String(alert.user_id) === String(annonce.user_id)) {
-        continue;
-      }
+      try {
+        if (String(alert.user_id) === String(annonce.user_id)) {
+          continue;
+        }
 
-      const filters = typeof alert.filters === 'string'
-        ? JSON.parse(alert.filters)
-        : alert.filters;
+        const filters = typeof alert.filters === 'string'
+          ? JSON.parse(alert.filters)
+          : alert.filters;
 
       // Test simple côté JS pour l'immediate (évite une requête par alerte)
-      const matches = (
-        (!filters.q             || annonce.titre?.toLowerCase().includes(filters.q.toLowerCase())) &&
-        (!(filters.category_id || filters.categorie_id) || String(annonce.category_id) === String(filters.category_id || filters.categorie_id)) &&
-        (!filters.commune_id    || String(annonce.commune_id)   === String(filters.commune_id))   &&
-        ((!filters.price_min && !filters.prix_min) || Number(annonce.prix_xpf ?? 0) >= Number(filters.price_min ?? filters.prix_min)) &&
-        ((!filters.price_max && !filters.prix_max) || Number(annonce.prix_xpf ?? 0) <= Number(filters.price_max ?? filters.prix_max)) &&
-        (!filters.condition     || String(annonce.condition) === String(filters.condition)) &&
-        (String(filters.troc) !== 'true' && String(filters.troc) !== '1' || Boolean(annonce.contre_quoi))
-      );
+        const matches = (
+          (!filters.q             || annonce.titre?.toLowerCase().includes(filters.q.toLowerCase())) &&
+          (!(filters.category_id || filters.categorie_id) || String(annonce.category_id) === String(filters.category_id || filters.categorie_id)) &&
+          (!filters.commune_id    || String(annonce.commune_id)   === String(filters.commune_id))   &&
+          ((filters.price_min == null && filters.prix_min == null) || Number(annonce.prix ?? 0) >= Number(filters.price_min ?? filters.prix_min)) &&
+          ((filters.price_max == null && filters.prix_max == null) || Number(annonce.prix ?? 0) <= Number(filters.price_max ?? filters.prix_max)) &&
+          (!filters.condition     || String(annonce.condition) === String(filters.condition)) &&
+          (String(filters.troc) !== 'true' && String(filters.troc) !== '1' || Boolean(annonce.contre_quoi))
+        );
 
-      if (!matches) continue;
+        if (!matches) continue;
 
-      const prefs = await ensureNotificationPreferences(alert.user_id).catch(() => null);
+        const prefs = await ensureNotificationPreferences(alert.user_id).catch(() => null);
 
-      alert.unsubscribe_token = await issueSearchAlertUnsubscribeToken(alert.id);
-      await sendAlertEmail(alert.email, alert.prenom, alert, [annonce]).catch(() => {});
-      await notifySearchAlert(
-        alert.user_id,
-        alert.label,
-        1,
-        alert.filters || {}
-      ).catch(() => {});
-      if (prefs?.push_search_alert) {
-        await sendPushToUser(alert.user_id, {
-          title: `🔔 1 nouvelle annonce pour "${alert.label}"`,
-          body: 'Cliquez pour voir le résultat',
-          data: {
-            type: 'search_alert',
-            alert_id: alert.id,
-            label: alert.label,
-          },
-        }).catch(() => {});
+        alert.unsubscribe_token = await issueSearchAlertUnsubscribeToken(alert.id);
+        const emailResult = await sendAlertEmail(alert.email, alert.prenom, alert, [annonce]);
+        if (!emailResult) continue;
+        await notifySearchAlert(
+          alert.user_id,
+          alert.label,
+          1,
+          alert.filters || {}
+        ).catch(() => {});
+        if (prefs?.push_search_alert) {
+          await sendPushToUser(alert.user_id, {
+            title: `🔔 1 nouvelle annonce pour "${alert.label}"`,
+            body: 'Cliquez pour voir le résultat',
+            data: {
+              type: 'search_alert',
+              alert_id: alert.id,
+              label: alert.label,
+            },
+          }).catch(() => {});
+        }
+        await query(`
+          INSERT INTO alert_sent_log (alert_id, annonce_id) VALUES ($1, $2)
+          ON CONFLICT DO NOTHING
+        `, [alert.id, annonce.id]);
+        await query(
+          'UPDATE search_alerts SET nb_results = nb_results + 1, last_sent_at = NOW() WHERE id = $1',
+          [alert.id]
+        );
+      } catch (alertErr) {
+        recordJob('error', { job: 'alerts-immediate', message: alertErr.message });
+        logger.error('cron_alerts_immediate_alert_error', { alert_id: alert.id, error: alertErr });
       }
-      await query(`
-        INSERT INTO alert_sent_log (alert_id, annonce_id) VALUES ($1, $2)
-        ON CONFLICT DO NOTHING
-      `, [alert.id, annonce.id]).catch(() => {});
-      await query(
-        'UPDATE search_alerts SET nb_results = nb_results + 1, last_sent_at = NOW() WHERE id = $1',
-        [alert.id]
-      ).catch(() => {});
     }
   } catch (err) {
   logger.error('cron_alerts_immediate_error', { error: err });
@@ -1632,6 +1639,7 @@ function startAllJobs() {
 module.exports = {
   startAllJobs,
   matchImmediateAlerts,
+  runAlertJob,
   expireTrocProposals,
   expireTrocCycles,
   processTrocMatchingQueue,

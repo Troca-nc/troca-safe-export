@@ -24,6 +24,7 @@ function harness() {
       mapMessageRow: (value) => value,
     },
     './sellerInsightsService': { getSellerResponseTime: async () => null },
+    './messageEmailOutboxService': { enqueueMessageEmail: async () => {} },
     '../config/database': {
       async query(sql, params) {
         const normalized = sql.replace(/\s+/g, ' ').trim();

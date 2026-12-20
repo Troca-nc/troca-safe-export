@@ -174,7 +174,18 @@ export async function publishDraft({
     })
     const id = String(response.data?.data?.id ?? '')
     if (!id) throw new Error('Le serveur n’a pas retourné l’identifiant de l’annonce.')
-    if (photos.length) await uploadApi.uploadImages(id, photos.map((photo) => photo.file))
+    if (photos.length) {
+      try {
+        await uploadApi.uploadImages(id, photos.map((photo) => photo.file))
+      } catch (uploadError) {
+        try {
+          await listingsApi.markPhotoUploadFailed(id)
+        } catch {
+          throw new Error('Le téléversement des photos a échoué et l’annonce n’a pas pu être replacée en brouillon. Vérifiez vos annonces avant de réessayer.')
+        }
+        throw new Error('Le téléversement des photos a échoué. Votre annonce a été enregistrée en brouillon afin de ne pas être publiée sans ses images.')
+      }
+    }
     return {
       id,
       kind: draft.kind,

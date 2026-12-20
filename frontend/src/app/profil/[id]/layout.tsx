@@ -14,6 +14,14 @@ type ProfilePayload = {
   }
 }
 
+type ListingPayload = {
+  data?: Array<{
+    cover_image?: string | null
+    cover_image_thumbnail?: string | null
+    images?: Array<{ url?: string | null }>
+  }>
+}
+
 const fetchProfile = cache(async (id: string) => {
   const res = await serverPublicFetch(`/users/${encodeURIComponent(id)}`, {
     next: { revalidate: 300 },
@@ -24,11 +32,21 @@ const fetchProfile = cache(async (id: string) => {
   return payload?.data ?? null
 })
 
+const fetchProfileImage = cache(async (id: string) => {
+  const res = await serverPublicFetch(`/listings/user/${encodeURIComponent(id)}?limit=1`, {
+    next: { revalidate: 300 },
+  })
+  if (!res.ok) return null
+  const payload = (await res.json()) as ListingPayload
+  const listing = payload?.data?.[0]
+  return listing?.cover_image ?? listing?.cover_image_thumbnail ?? listing?.images?.[0]?.url ?? null
+})
+
 export async function generateMetadata(
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Metadata> {
   const { id } = await params
-  const profile = await fetchProfile(id)
+  const [profile, imageUrl] = await Promise.all([fetchProfile(id), fetchProfileImage(id)])
   if (!profile) {
     notFound()
   }
@@ -39,6 +57,7 @@ export async function generateMetadata(
       nom: profile.nom ?? '',
       nb_annonces: profile.nb_annonces ?? 0,
       commune: profile.commune_name ?? undefined,
+      imageUrl: imageUrl ?? undefined,
     }, `${SITE_URL}/profil/${id}`),
     alternates: {
       canonical: `${SITE_URL}/profil/${id}`,

@@ -8,6 +8,7 @@ function serviceHarness({ member = true } = {}) {
   const calls = [];
   const service = load('services/messageConversationService.js', {
     path: {}, fs: { promises: {} }, './messagePresentation': {}, './sellerInsightsService': {},
+    './messageEmailOutboxService': { enqueueMessageEmail: async () => {} },
     '../config/database': {
       withTransaction() { throw new Error('Unexpected transaction'); },
       async query(sql, params) {

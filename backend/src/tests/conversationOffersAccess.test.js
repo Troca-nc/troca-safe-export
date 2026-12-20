@@ -31,6 +31,7 @@ function harness({ conversation = { buyer_id: 7, seller_id: 8, conversation_type
       },
     },
     './messagePresentation': {}, './sellerInsightsService': {},
+    './messageEmailOutboxService': { enqueueMessageEmail: async () => {} },
   });
   return { calls, service };
 }

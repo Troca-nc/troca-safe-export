@@ -12,6 +12,7 @@ const {
 
 const root = path.resolve(__dirname, '..', '..', '..');
 const routeSource = fs.readFileSync(path.join(root, 'backend/src/routes/campaigns.route.js'), 'utf8');
+const { isProAdvertisingEnabled } = require('../config/features');
 
 function invoke(router, req) {
   const res = makeRes();
@@ -30,6 +31,16 @@ function invoke(router, req) {
 }
 
 describe('campaign public config', () => {
+  it('désactive la publicité professionnelle par défaut', () => {
+    const previous = process.env.PRO_ADVERTISING_ENABLED;
+    delete process.env.PRO_ADVERTISING_ENABLED;
+    assert.strictEqual(isProAdvertisingEnabled(), false);
+    process.env.PRO_ADVERTISING_ENABLED = 'true';
+    assert.strictEqual(isProAdvertisingEnabled(), true);
+    if (previous === undefined) delete process.env.PRO_ADVERTISING_ENABLED;
+    else process.env.PRO_ADVERTISING_ENABLED = previous;
+  });
+
   it('projette les trois formats depuis les sources tarifaires serveur', () => {
     const config = getPublicCampaignConfig();
 
@@ -76,6 +87,16 @@ describe('campaign public config', () => {
     const router = require('../routes/campaigns.route');
     const res = await invoke(router, makeReq({ method: 'GET', url: '/public/config' }));
     assertStatus(res, 200);
-    assert.deepStrictEqual(res._payload.data, getPublicCampaignConfig());
+    assert.deepStrictEqual(res._payload.data, { enabled: false, ...getPublicCampaignConfig() });
+  });
+
+  it('refuse la création de campagne quand le lancement gratuit est actif', async () => {
+    const previous = process.env.PRO_ADVERTISING_ENABLED;
+    delete process.env.PRO_ADVERTISING_ENABLED;
+    const router = require('../routes/campaigns.route');
+    const res = await invoke(router, makeReq({ method: 'POST', url: '/', body: {} }));
+    assertStatus(res, 404);
+    if (previous === undefined) delete process.env.PRO_ADVERTISING_ENABLED;
+    else process.env.PRO_ADVERTISING_ENABLED = previous;
   });
 });

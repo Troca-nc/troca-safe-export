@@ -301,6 +301,12 @@ export const listingsApi = {
     invalidateApiCache('messages.')
     return res
   },
+  markPhotoUploadFailed: async (id: string | number) => {
+    const res = await api.post(`/listings/${id}/photo-upload-failed`)
+    invalidateApiCache('listings.')
+    invalidateApiCache('stats.')
+    return res
+  },
   renew: async (id: string | number) => {
     const res = await api.post(`/listings/${id}/renew`)
     invalidateApiCache('listings.')

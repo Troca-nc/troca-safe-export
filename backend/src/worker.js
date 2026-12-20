@@ -4,6 +4,7 @@ const { checkConnection } = require('./config/database');
 const { startAllJobs } = require('./jobs/scheduler');
 const { startTicketEmailOutboxJob } = require('./jobs/ticketEmailOutbox');
 const { startCampaignNotificationOutboxJob } = require('./jobs/campaignNotificationOutbox');
+const { startMessageEmailOutboxJob } = require('./jobs/messageEmailOutbox');
 const { logger } = require('./utils/logger');
 const { createWorkerHealthService } = require('./services/workerHealthService');
 const { stopSchedulingAndDrain } = require('./services/jobRuntime');
@@ -34,6 +35,7 @@ async function start() {
   startAllJobs();
   const ticketEmailJob = startTicketEmailOutboxJob();
   const campaignNotificationJob = startCampaignNotificationOutboxJob();
+  const messageEmailJob = startMessageEmailOutboxJob();
   void registerObservabilityInstance('worker');
   const health = createWorkerHealthService({ checkDatabase: checkConnection });
   await health.start();
@@ -49,6 +51,7 @@ async function start() {
     const result = await stopSchedulingAndDrain(timeoutMs);
     ticketEmailJob.stop();
     campaignNotificationJob.stop();
+    messageEmailJob.stop();
     await health.stop();
     if (!result.drained) {
       logger.error('worker_shutdown_timeout', { active_jobs: result.active, timeout_ms: timeoutMs });

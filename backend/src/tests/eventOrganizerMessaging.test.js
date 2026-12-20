@@ -27,6 +27,7 @@ function harness({ event = {}, existingConversationId = null } = {}) {
       mapMessageRow: (value, convId) => ({ ...value, conv_id: convId }),
     },
     './sellerInsightsService': { getSellerResponseTime: async () => null },
+    './messageEmailOutboxService': { enqueueMessageEmail: async () => {} },
     '../config/database': {
       async query(sql, params) {
         calls.push({ sql: sql.replace(/\s+/g, ' ').trim(), params: Array.from(params) });

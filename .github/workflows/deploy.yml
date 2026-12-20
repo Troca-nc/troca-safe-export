@@ -85,6 +85,12 @@ jobs:
         env:
           KALICO_TEST_PG_PORT: '5432'
 
+      - name: Search alert jobs PostgreSQL checks
+        timeout-minutes: 2
+        run: node backend/src/tests/integration/searchAlerts.postgres.test.js
+        env:
+          KALICO_TEST_PG_PORT: '5432'
+
   e2e:
     name: Playwright E2E
     runs-on: ubuntu-latest
