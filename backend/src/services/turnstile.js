@@ -1,5 +1,8 @@
 'use strict';
 
+const { isIP } = require('node:net');
+const { getTrustedClientIp } = require('../utils/clientIp');
+const { logger } = require('../utils/logger');
 const { isConfiguredValue } = require('../config/env');
 const { createHttpError } = require('./authAccountService');
 
@@ -35,7 +38,7 @@ function isBrowserOriginRequest(req) {
   return false;
 }
 
-async function verifyTurnstileToken({ req, token, ip, action } = {}) {
+async function verifyTurnstileToken({ req, token, action } = {}) {
   const secret = getTurnstileSecret();
   if (!secret) {
     return { enabled: false, verified: true, skipped: true };
@@ -55,8 +58,12 @@ async function verifyTurnstileToken({ req, token, ip, action } = {}) {
     response: challengeToken,
   });
 
-  if (ip) payload.set('remoteip', ip);
-  if (action) payload.set('action', action);
+  // Express ne fait confiance qu'au dernier saut. Nginx fixe aussi X-Real-IP.
+  const ip = getTrustedClientIp(req);
+  if (isIP(ip) && req.ips?.length === 1 && req.ips[0] === ip &&
+      req.headers?.['x-real-ip'] === ip && ip !== req.socket?.remoteAddress) {
+    payload.set('remoteip', ip);
+  }
 
   let response;
   try {
@@ -81,10 +88,19 @@ async function verifyTurnstileToken({ req, token, ip, action } = {}) {
   }
 
   if (!data?.success) {
+    const safeField = (value) => typeof value === 'string' &&
+      !value.includes(secret) && !value.includes(challengeToken) ? value : null;
+    logger.warn('turnstile_failed', {
+      request_id: safeField(req.requestId),
+      'error-codes': Array.isArray(data?.['error-codes']) ? data['error-codes'].map(safeField) : [],
+      hostname: safeField(data?.hostname),
+      action: safeField(data?.action),
+      expected_action: safeField(action),
+    });
     throw createHttpError(403, 'Vérification anti-bot échouée.', 'TURNSTILE_FAILED');
   }
 
-  if (action && data.action && data.action !== action) {
+  if (action && data.action !== action) {
     throw createHttpError(403, 'Vérification anti-bot invalide.', 'TURNSTILE_ACTION_MISMATCH');
   }
 

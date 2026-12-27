@@ -94,7 +94,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     const { error, value } = registerSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
-    await verifyTurnstileToken({ req, token: value.turnstile_token, ip: req.ip, action: 'register' });
+    await verifyTurnstileToken({ req, token: value.turnstile_token, action: 'register' });
     const { user, verificationToken, accessToken, refreshToken } = await registerAccount(value, {
       clientType: 'web',
     });
@@ -128,7 +128,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     const { error, value } = loginSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
-    await verifyTurnstileToken({ req, token: value.turnstile_token, ip: req.ip, action: 'login' });
+    await verifyTurnstileToken({ req, token: value.turnstile_token, action: 'login' });
     const { user, accessToken, refreshToken } = await loginAccount(value, {
       ip: req.ip,
       clientType: 'web',
@@ -231,7 +231,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res, next) =>
     const { error, value } = forgotSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
-    await verifyTurnstileToken({ req, token: value.turnstile_token, ip: req.ip, action: 'forgot_password' });
+    await verifyTurnstileToken({ req, token: value.turnstile_token, action: 'forgot_password' });
     const recipient = await findUserByIdentifier(value.identifier);
     const user = recipient.rows[0];
     const neutralMessage = 'Si ce compte existe, vous recevrez un lien de réinitialisation par email ou SMS selon vos coordonnées vérifiées.';
@@ -281,7 +281,7 @@ router.post('/resend-verification', verificationLimiter, async (req, res, next) 
     const { email } = req.body || {};
     if (!email) return res.status(400).json({ error: 'Email manquant.' });
 
-    await verifyTurnstileToken({ req, token: req.body?.turnstile_token, ip: req.ip, action: 'resend_verification' });
+    await verifyTurnstileToken({ req, token: req.body?.turnstile_token, action: 'resend_verification' });
     const result = await resendVerification(email);
     if (!result) {
       return res.json({ message: 'Si un compte existe, un nouveau lien a été envoyé.' });

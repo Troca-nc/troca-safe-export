@@ -8,6 +8,7 @@
 const SUITES = [
   './security/logSanitization.test',
   './security/clientIp.test',
+  './turnstile.test',
   './security/internalFrontendRequest.test',
   './security/adminApiToken.test',
   './security/productionTlsConfig.test',

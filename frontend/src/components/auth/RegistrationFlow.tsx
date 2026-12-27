@@ -18,6 +18,7 @@ import {
 import AuthMapPanel from '@/components/auth/AuthMapPanel'
 import SocialAuthButtons from '@/components/auth/SocialAuthButtons'
 import TurnstileChallenge from '@/components/auth/TurnstileChallenge'
+import { turnstileEnabled, useTurnstile } from '@/components/auth/useTurnstile'
 import PhoneVerification from '@/components/profil/PhoneVerification'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Controls'
@@ -41,8 +42,6 @@ import type {
 } from '@/types/registration'
 
 const STORAGE_KEY = 'kalico-registration-v2'
-const TURNSTILE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || ''
-const TURNSTILE_ENABLED = Boolean(TURNSTILE_KEY && !TURNSTILE_KEY.startsWith('CHANGEME'))
 const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || ''
 const GOOGLE_ENABLED = Boolean(GOOGLE_KEY && !GOOGLE_KEY.toLowerCase().includes('changeme'))
 
@@ -156,7 +155,7 @@ export default function RegistrationFlow() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [turnstileToken, setTurnstileToken] = useState('')
+  const turnstile = useTurnstile()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<RegistrationErrorPresentation | null>(null)
 
@@ -233,7 +232,7 @@ export default function RegistrationFlow() {
     && passwordValid
     && password === passwordConfirm
     && termsAccepted
-    && (!TURNSTILE_ENABLED || Boolean(turnstileToken))
+    && (draft.accountCreated || !turnstileEnabled || turnstile.ready)
 
   const disabledReason = draft.step === 'info' && !infoValid
     ? draft.accountType === 'pro'
@@ -267,7 +266,7 @@ export default function RegistrationFlow() {
     setError(null)
     try {
       if (!draft.accountCreated) {
-        await registerUser({
+        await turnstile.run((token) => registerUser({
           email: email.trim(),
           password,
           prenom: draft.firstName.trim(),
@@ -275,7 +274,7 @@ export default function RegistrationFlow() {
           commune_id: Number(draft.communeId),
           ...(hasPhone ? { telephone: `+687${phoneDigits}` } : {}),
           account_type: draft.accountType,
-        }, turnstileToken || undefined)
+        }, token))
         updateDraft({ accountCreated: true })
       }
 
@@ -290,7 +289,6 @@ export default function RegistrationFlow() {
       }
       setPassword('')
       setPasswordConfirm('')
-      setTurnstileToken('')
       goTo('verify')
     } catch (caught) {
       setError(describeRegistrationError(caught))
@@ -377,7 +375,7 @@ export default function RegistrationFlow() {
                     <div className="mt-7 grid gap-5 sm:grid-cols-2">
                       <Input label="Prénom" value={draft.firstName} onChange={(event) => updateDraft({ firstName: event.target.value })} autoComplete="given-name" />
                       <Input label="Nom" value={draft.lastName} onChange={(event) => updateDraft({ lastName: event.target.value })} autoComplete="family-name" />
-                      {communesLoading ? <div className="sm:col-span-2"><Skeleton className="h-[74px]" /></div> : communesError ? <div role="alert" className="sm:col-span-2 rounded-control border border-alert-error/25 bg-alert-error/10 p-4 text-body-sm text-alert-error"><p>{communesError}</p><Button variant="tertiary" compact className="mt-3" onClick={() => void loadCommunes()}>Réessayer</Button></div> : <Listbox label="Commune" value={draft.communeId} options={communes.map((commune) => ({ value: String(commune.id), label: `${commune.name}${commune.provinceName ? ` — ${commune.provinceName}` : ''}` }))} onChange={(value) => { const commune = communes.find((item) => String(item.id) === value); updateDraft({ communeId: value, communeName: commune?.name || '' }) }} placeholder="Choisir une commune" className="sm:col-span-2" />}
+                      {communesLoading ? <div className="sm:col-span-2"><Skeleton className="h-[74px]" /></div> : communesError ? <div role="alert" className="sm:col-span-2 rounded-control border border-alert-error/25 bg-alert-error/10 p-4 text-body-sm text-alert-error"><p>{communesError}</p><Button variant="tertiary" compact className="mt-3" onClick={() => void loadCommunes()}>Réessayer</Button></div> : <Listbox label="Commune" value={draft.communeId} options={communes.map((commune) => ({ value: String(commune.id), label: `${commune.name}${commune.provinceName ? ` - ${commune.provinceName}` : ''}` }))} onChange={(value) => { const commune = communes.find((item) => String(item.id) === value); updateDraft({ communeId: value, communeName: commune?.name || '' }) }} placeholder="Choisir une commune" className="sm:col-span-2" />}
                       <Input label="Numéro mobile (facultatif)" prefix="+687" value={draft.phone} onChange={(event) => updateDraft({ phone: event.target.value.replace(/\D/g, '').slice(0, 6) })} inputMode="numeric" autoComplete="tel-national" placeholder="XX XX XX" error={draft.phone && !phoneValid ? 'Saisissez les 6 chiffres du numéro ou laissez le champ vide.' : undefined} hint="Recommandé : si vous le renseignez, un code de vérification sera envoyé par SMS." className="sm:col-span-2" />
                       {draft.accountType === 'pro' ? <><Input label="Raison sociale" value={draft.companyName} onChange={(event) => updateDraft({ companyName: event.target.value })} className="sm:col-span-2" /><Input label="Numéro RIDET" value={draft.ridet} onChange={(event) => updateDraft({ ridet: event.target.value })} inputMode="numeric" hint={ridetDigits.length === 10 ? 'Format valide. Validation administrative en attente.' : 'Saisissez les 10 chiffres du RIDET.'} /><Select label="Secteur" value={draft.sector} onChange={(event) => updateDraft({ sector: event.target.value })}><option value="">Choisir un secteur</option>{registrationSectors.map((sector) => <option key={sector}>{sector}</option>)}</Select></> : null}
                     </div>
@@ -399,7 +397,7 @@ export default function RegistrationFlow() {
                       <div><div className="grid grid-cols-4 gap-2" aria-label="Solidité du mot de passe">{rules.map((rule) => <span key={rule.label} className={`h-2 rounded-full ${rule.valid ? 'bg-reef' : 'bg-warm-border'}`} />)}</div><div className="mt-3 flex flex-wrap gap-2">{rules.map((rule) => <span key={rule.label} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-meta ${rule.valid ? 'border-reef/35 bg-reef/10 text-reef-text' : 'border-warm-border text-ink/55'}`}><CheckCircle2 className="h-3.5 w-3.5" />{rule.label}</span>)}</div></div>
                       <Checkbox checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} label="J’accepte les conditions générales et la politique de confidentialité de Kalico." />
                       <p className="text-body-sm text-ink/60">Consultez les <Link href="/cgu" className="font-semibold text-accent-text underline">conditions générales</Link> et la <Link href="/confidentialite" className="font-semibold text-accent-text underline">politique de confidentialité</Link>.</p>
-                      {TURNSTILE_ENABLED ? <TurnstileChallenge action="register" label="Vérification de sécurité" onTokenChange={setTurnstileToken} className="rounded-control border border-warm-border bg-cream-sunken p-4" /> : null}
+                      {turnstileEnabled && !draft.accountCreated ? <TurnstileChallenge action="register" label="Vérification de sécurité" {...turnstile.widget} className="rounded-control border border-warm-border bg-cream-sunken p-4" /> : null}
                       {GOOGLE_ENABLED && !draft.accountCreated ? <div><div className="mb-4 flex items-center gap-3 text-meta text-ink/45"><span className="h-px flex-1 bg-warm-border" />Ou continuer avec<span className="h-px flex-1 bg-warm-border" /></div><SocialAuthButtons mode="inscription" redirectTo={draft.accountType === 'pro' ? '/bienvenue?role=pro' : '/bienvenue?role=particulier'} showLegalFooter={false} /></div> : null}
                     </div>
                   </section>

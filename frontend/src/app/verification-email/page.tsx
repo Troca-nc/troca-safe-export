@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { BadgeCheck, Mail, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import TurnstileChallenge from '@/components/auth/TurnstileChallenge'
+import { turnstileEnabled, useTurnstile } from '@/components/auth/useTurnstile'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 
@@ -26,12 +27,10 @@ function VerificationEmailContent() {
     token ? 'Vérification en cours...' : "Vérifiez votre boîte mail pour confirmer votre compte."
   )
   const [resendBusy, setResendBusy] = useState(false)
-  const [turnstileToken, setTurnstileToken] = useState('')
+  const turnstile = useTurnstile()
   const [verifiedEmail, setVerifiedEmail] = useState(email)
   const [verificationCompleted, setVerificationCompleted] = useState(false)
   const [continuedSession, setContinuedSession] = useState(false)
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || ''
-  const turnstileEnabled = Boolean(turnstileSiteKey && !turnstileSiteKey.startsWith('CHANGEME'))
 
   const ctaHref = useMemo(() => (role === 'pro' ? '/bienvenue?role=pro' : '/'), [role])
   const loginHref = useMemo(
@@ -107,7 +106,7 @@ function VerificationEmailContent() {
       return
     }
 
-    if (turnstileEnabled && !turnstileToken) {
+    if (turnstileEnabled && !turnstile.ready) {
       setStatus('error')
       setMessage('Veuillez compléter la vérification anti-bot.')
       return
@@ -115,10 +114,9 @@ function VerificationEmailContent() {
 
     setResendBusy(true)
     try {
-      const { data } = await authApi.resendVerification(email, turnstileToken || undefined)
+      const { data } = await turnstile.run((token) => authApi.resendVerification(email, token))
       setStatus('success')
       setMessage(data?.message || 'Un nouveau lien de confirmation a été envoyé.')
-      setTurnstileToken('')
     } catch (err: any) {
       setStatus('error')
       setMessage(err?.response?.data?.error || 'Impossible de renvoyer le lien pour le moment.')
@@ -209,7 +207,7 @@ function VerificationEmailContent() {
               Le renvoi de lien est protégé par un challenge discret pour éviter les abus.
             </p>
             <div className="mt-3">
-              <TurnstileChallenge action="resend_verification" label="Renvoi de lien" onTokenChange={setTurnstileToken} />
+              <TurnstileChallenge action="resend_verification" label="Renvoi de lien" {...turnstile.widget} />
             </div>
           </div>
 

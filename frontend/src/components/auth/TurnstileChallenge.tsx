@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { turnstileEnabled } from './useTurnstile'
 
 declare global {
   interface Window {
@@ -15,6 +16,7 @@ declare global {
 const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
 type Props = {
+  resetRef: MutableRefObject<(() => void) | null>
   onTokenChange?: (token: string) => void
   action?: string
   label?: string
@@ -52,28 +54,21 @@ function loadTurnstileScript() {
 
 export default function TurnstileChallenge({
   onTokenChange,
+  resetRef,
   action,
   label = 'Vérification anti-bot',
   className = '',
 }: Props) {
-  const siteKey = useMemo(() => {
-    const value = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ''
-    const trimmed = value.trim()
-    return trimmed && !trimmed.toLowerCase().includes('changeme') ? trimmed : ''
-  }, [])
+  const siteKey = turnstileEnabled ? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY.trim() : ''
   const containerRef = useRef<HTMLDivElement | null>(null)
   const widgetIdRef = useRef<string | null>(null)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  const [localToken, setLocalToken] = useState('')
-
-  useEffect(() => {
-    onTokenChange?.(siteKey ? localToken : '')
-  }, [localToken, onTokenChange, siteKey])
+  const lastToken = useRef('')
 
   useEffect(() => {
     if (!siteKey) {
       setStatus('idle')
-      setLocalToken('')
+      onTokenChange?.('')
       return
     }
 
@@ -98,17 +93,29 @@ export default function TurnstileChallenge({
           theme: 'light',
           size: 'normal',
           callback: (token: string) => {
-            setLocalToken(token || '')
+            if (cancelled || !token || token === lastToken.current) return
+            lastToken.current = token
+            onTokenChange?.(token)
+            setStatus('ready')
           },
           'expired-callback': () => {
-            setLocalToken('')
+            if (!cancelled) onTokenChange?.('')
           },
           'error-callback': () => {
-            setLocalToken('')
+            if (cancelled) return
+            onTokenChange?.('')
             setStatus('error')
           },
         }) as string
 
+        resetRef.current = () => {
+          if (cancelled || !widgetIdRef.current) return
+          try {
+            window.turnstile.reset(widgetIdRef.current)
+          } catch {
+            setStatus('error')
+          }
+        }
         setStatus('ready')
       })
       .catch(() => {
@@ -117,6 +124,8 @@ export default function TurnstileChallenge({
 
     return () => {
       cancelled = true
+      resetRef.current = null
+      onTokenChange?.('')
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current)
@@ -124,7 +133,7 @@ export default function TurnstileChallenge({
       }
       widgetIdRef.current = null
     }
-  }, [action, siteKey])
+  }, [action, siteKey, onTokenChange, resetRef])
 
   if (!siteKey) {
     return (

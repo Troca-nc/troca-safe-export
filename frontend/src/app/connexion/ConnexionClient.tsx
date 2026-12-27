@@ -13,6 +13,7 @@ import FeedbackAlert from '@/components/ui/FeedbackAlert'
 import { AuthFormSkeleton, AuthPageShell } from '@/components/auth/AuthPageShell'
 import SocialAuthButtons from '@/components/auth/SocialAuthButtons'
 import TurnstileChallenge from '@/components/auth/TurnstileChallenge'
+import { turnstileEnabled, useTurnstile } from '@/components/auth/useTurnstile'
 import { useAuthStore } from '@/store/authStore'
 import { consumeRedirectAfterLogin } from '@/lib/authRedirect'
 import { describeAuthError, getAuthErrorCode, getDemoLoginProfile } from '@/lib/data/auth'
@@ -34,10 +35,8 @@ export default function ConnexionClient({ nextPath, initialEmail = '', emailVeri
   const [showPassword, setShowPassword] = useState(false)
   const [failure, setFailure] = useState<AuthErrorPresentation | null>(null)
   const [lastSubmission, setLastSubmission] = useState<FormData | null>(null)
-  const [turnstileToken, setTurnstileToken] = useState('')
+  const turnstile = useTurnstile()
   const alertRef = useRef<HTMLDivElement>(null)
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || ''
-  const turnstileEnabled = Boolean(turnstileSiteKey && !turnstileSiteKey.toLowerCase().includes('changeme'))
   const { register, handleSubmit, watch, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema), mode: 'onBlur', defaultValues: { email: initialEmail } })
   const demoProfile = getDemoLoginProfile(watch('email') || '')
 
@@ -46,12 +45,12 @@ export default function ConnexionClient({ nextPath, initialEmail = '', emailVeri
   async function submit(data: FormData) {
     setFailure(null)
     setLastSubmission(data)
-    if (turnstileEnabled && !turnstileToken && !demoProfile) {
+    if (turnstileEnabled && !turnstile.ready && !demoProfile) {
       setFailure({ kind: 'unknown', message: 'Merci de confirmer que vous n’êtes pas un robot.', retryable: false })
       return
     }
     try {
-      await login(data.email, data.password, turnstileToken || undefined)
+      await turnstile.run((token) => login(data.email, data.password, token), !demoProfile && turnstileEnabled)
       router.push(demoProfile ? '/profil' : consumeRedirectAfterLogin(nextPath || '/'))
     } catch (error) {
       if (getAuthErrorCode(error) === 'EMAIL_NOT_VERIFIED') {
@@ -81,7 +80,7 @@ export default function ConnexionClient({ nextPath, initialEmail = '', emailVeri
             {errors.password ? <p id="login-password-error" role="alert" className="text-meta text-alert-error">{errors.password.message}</p> : null}
           </div>
 
-          {turnstileEnabled ? <TurnstileChallenge action="login" label="Vérification anti-bot" onTokenChange={setTurnstileToken} /> : null}
+          {turnstileEnabled ? <TurnstileChallenge action="login" label="Vérification anti-bot" {...turnstile.widget} /> : null}
           <Button type="submit" loading={isLoading} loadingLabel="Connexion…" className="w-full"><LogIn className="h-4 w-4" />Se connecter</Button>
         </form>
 

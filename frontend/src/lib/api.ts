@@ -211,7 +211,8 @@ api.interceptors.response.use(
       })
     }
 
-    if (isRefreshUrl(original?.url)) {
+    // Une requête Turnstile consomme son jeton même si les identifiants sont refusés.
+    if (isRefreshUrl(original?.url) || /^\/auth\/(login|register|forgot-password|resend-verification)$/.test(original?.url)) {
       return Promise.reject(error)
     }
 
