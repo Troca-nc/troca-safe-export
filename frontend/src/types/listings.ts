@@ -4,6 +4,8 @@ export type ListingSearchItem = {
   id: string
   type?: string
   title: string
+  auction_id?: number
+  auction_ends_at?: string
   price: number | null
   price_negotiable: boolean
   is_free: boolean
@@ -51,6 +53,7 @@ export type ListingSearchParams = {
   price_min?: string
   price_max?: string
   condition?: string
+  auctions?: string
   troc?: string
   lat?: string
   lng?: string
@@ -129,6 +132,8 @@ export type ListingReview = {
 export type ListingDetail = {
   id: string
   title: string
+  auction_id?: number
+  auction_ends_at?: string
   price: number | null
   price_negotiable: boolean
   is_free: boolean

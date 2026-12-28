@@ -97,6 +97,12 @@ jobs:
         env:
           KALICO_TEST_PG_PORT: '5432'
 
+      - name: Auctions on the migrated schema
+        timeout-minutes: 2
+        run: node backend/src/tests/integration/auctions.postgres.test.js
+        env:
+          KALICO_TEST_PG_PORT: '5432'
+
   e2e:
     name: Playwright E2E
     runs-on: ubuntu-latest

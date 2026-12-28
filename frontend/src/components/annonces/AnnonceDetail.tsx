@@ -1,5 +1,7 @@
 'use client'
 
+import { AUCTIONS_ENABLED } from '@/lib/features'
+import AuctionPanel from './AuctionPanel'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -31,6 +33,7 @@ export default function AnnonceDetailV2({ listing, reviews, similarListings }: P
   const [reportComment, setReportComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const auctionId = AUCTIONS_ENABLED ? listing.auction_id : undefined
   const active = listing.status === 'active'
   const sellerName = [listing.seller.first_name, listing.seller.last_name].filter(Boolean).join(' ')
   const saved = isFavorited(listing.id)
@@ -77,7 +80,7 @@ export default function AnnonceDetailV2({ listing, reviews, similarListings }: P
         <Link href="/" className="hover:text-[var(--color-text-primary)]">Accueil</Link><span>/</span><Link href="/annonces" className="hover:text-[var(--color-text-primary)]">Annonces</Link><span>/</span>{listing.category_slug ? <><Link href={`/annonces?category=${listing.category_slug}`} className="hover:text-[var(--color-text-primary)]">{listing.category_name}</Link><span>/</span></> : null}<span className="max-w-[18rem] truncate text-[var(--color-text-primary)]">{listing.title}</span>
       </nav>
 
-      {!active ? <div role="status" className="mb-6 rounded-card border border-accent/35 bg-accent/10 p-4 text-body-sm text-[var(--color-text-primary)]"><strong>{listing.status === 'sold' ? 'Cette annonce a été vendue.' : 'Cette annonce n’est plus active.'}</strong> Le contact avec le vendeur est désactivé pour cet article.</div> : null}
+      {!active && !auctionId ? <div role="status" className="mb-6 rounded-card border border-accent/35 bg-accent/10 p-4 text-body-sm text-[var(--color-text-primary)]"><strong>{listing.status === 'sold' ? 'Cette annonce a été vendue.' : 'Cette annonce n’est plus active.'}</strong> Le contact avec le vendeur est désactivé pour cet article.</div> : null}
       {feedback ? <div role="status" className="mb-6 rounded-card border border-info/30 bg-info/10 p-4 text-body-sm text-[var(--color-text-primary)]">{feedback}</div> : null}
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_396px]">
@@ -85,10 +88,11 @@ export default function AnnonceDetailV2({ listing, reviews, similarListings }: P
           <DetailGallery listing={listing} />
           <section className="rounded-block border border-warm-border bg-cream-surface p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="min-w-0"><div className="flex flex-wrap gap-2">{listing.is_featured ? <span className="rounded-full bg-accent px-3 py-1 text-caption font-semibold text-ink-deep">À la une</span> : null}{listing.is_urgent ? <span className="rounded-full bg-alert-error/10 px-3 py-1 text-caption font-semibold text-alert-error">Urgent</span> : null}{listing.is_troc ? <span className="rounded-full bg-info/15 px-3 py-1 text-caption font-semibold text-info-text">Troc accepté</span> : null}</div><h1 className="mt-3 font-display text-h2 text-ink sm:text-h1-form">{listing.title}</h1><p className={`mt-4 font-display text-price-lg ${listing.is_free ? 'text-reef-text' : 'text-ink'}`}>{price}</p>{listing.price_negotiable ? <p className="mt-2 text-body-sm text-ink/75">Prix négociable</p> : null}</div>
+              <div className="min-w-0"><div className="flex flex-wrap gap-2">{listing.is_featured ? <span className="rounded-full bg-accent px-3 py-1 text-caption font-semibold text-ink-deep">À la une</span> : null}{listing.is_urgent ? <span className="rounded-full bg-alert-error/10 px-3 py-1 text-caption font-semibold text-alert-error">Urgent</span> : null}{listing.is_troc ? <span className="rounded-full bg-info/15 px-3 py-1 text-caption font-semibold text-info-text">Troc accepté</span> : null}</div><h1 className="mt-3 font-display text-h2 text-ink sm:text-h1-form">{listing.title}</h1>{!auctionId && <p className={`mt-4 font-display text-price-lg ${listing.is_free ? 'text-reef-text' : 'text-ink'}`}>{price}</p>}{listing.price_negotiable ? <p className="mt-2 text-body-sm text-ink/75">Prix négociable</p> : null}</div>
               <div className="flex gap-2"><button type="button" onClick={() => void favorite()} disabled={isToggling.has(listing.id)} aria-label={saved ? 'Retirer des favoris' : 'Ajouter aux favoris'} className="flex h-11 w-11 items-center justify-center rounded-control border border-warm-border text-ink hover:border-accent"><Heart className={`h-5 w-5 ${saved ? 'fill-accent text-accent' : ''}`} /></button><ContentShareButton variant="icon" content={{ kind: 'annonce', itemId: listing.id, title: listing.title, description: listing.description.slice(0, 140), url: `${SITE_URL}/annonces/${listing.id}`, imageUrl: listing.images[0]?.url }} /></div>
             </div>
           </section>
+          {auctionId && <AuctionPanel id={auctionId} />}
           <DetailInformation listing={listing} />
           <DetailReviews reviews={reviews} rating={listing.seller.rating} count={listing.seller.reviews_count} />
         </div>

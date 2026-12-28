@@ -32,6 +32,12 @@ export type PublishingDraft = {
   categoryId: string
   condition: 'new' | 'like_new' | 'good' | 'fair' | 'for_parts'
   priceXpf: string
+  auction?: {
+    days: number
+    reserve: string
+    visible: boolean
+    buy: string
+  }
   negotiable: boolean
   communeId: string
   quartier: string

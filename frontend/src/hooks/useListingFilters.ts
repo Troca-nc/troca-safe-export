@@ -1,5 +1,6 @@
 'use client'
 
+import { AUCTIONS_ENABLED } from '@/lib/features'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
@@ -14,6 +15,7 @@ export interface ListingFilters {
   price_min: string
   price_max: string
   condition: string
+  auctions?: string
   troc: string
   lat: string
   lng: string
@@ -31,6 +33,7 @@ const DEFAULT_FILTERS: ListingFilters = {
   price_min: '',
   price_max: '',
   condition: '',
+  auctions: '',
   troc: '',
   lat: '',
   lng: '',
@@ -125,6 +128,7 @@ function fromSearchParams(searchParams: Pick<URLSearchParams, 'get'>): ListingFi
     price_min: searchParams.get('min') ?? searchParams.get('price_min') ?? '',
     price_max: searchParams.get('max') ?? searchParams.get('price_max') ?? '',
     condition: location.condition || legacyLocation.condition,
+    auctions: AUCTIONS_ENABLED && searchParams.get('auctions') === 'true' ? 'true' : '',
     troc: location.troc || legacyLocation.troc,
     lat: searchParams.get('lat') ?? '',
     lng: searchParams.get('lng') ?? '',
@@ -137,6 +141,7 @@ function fromSearchParams(searchParams: Pick<URLSearchParams, 'get'>): ListingFi
 function toSearchString(filters: ListingFilters) {
   const params = new URLSearchParams()
 
+  if (AUCTIONS_ENABLED && filters.auctions === 'true') params.set('auctions', 'true')
   if (filters.q) params.set('q', filters.q)
   if (filters.category) params.set('cat', filters.category)
   if (filters.price_min) params.set('min', filters.price_min)
@@ -180,6 +185,8 @@ export function useListingFilters() {
     setFilters((current) => {
       const next = { ...current, [key]: value } as ListingFilters
 
+      if (key === 'troc') next.auctions = ''
+      if (key === 'auctions') next.troc = ''
       if (key !== 'page') {
         next.page = 1
       }
@@ -237,6 +244,7 @@ export function useListingFilters() {
       filters.price_min,
       filters.price_max,
       filters.condition,
+      filters.auctions,
       filters.troc,
       geoActive ? 'geo' : '',
       geoActive && filters.radius !== 20 ? 'radius' : '',

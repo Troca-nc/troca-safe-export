@@ -1,1 +1,2 @@
+export const AUCTIONS_ENABLED = process.env.NEXT_PUBLIC_AUCTIONS_ENABLED === 'true'
 export const PRO_ADVERTISING_ENABLED = process.env.NEXT_PUBLIC_PRO_ADVERTISING_ENABLED === 'true'

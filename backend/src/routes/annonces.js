@@ -12,6 +12,8 @@
 // ============================================================
 
 const express = require('express');
+const { isAuctionsEnabled } = require('../config/features');
+const { create: createAuction, cancelBeforeFirstBid } = require('../services/auctionService');
 const Joi     = require('joi');
 const { query, withTransaction } = require('../config/database');
 const { authenticate, optionalAuth, requireAdmin } = require('../middleware/auth');
@@ -57,7 +59,7 @@ async function executeListingSearch(req, res, next, extraQuery = {}) {
   try {
     const mergedQuery = { ...(req.query || {}), ...(extraQuery || {}) };
     const cacheKey = `list:${JSON.stringify(mergedQuery)}`;
-    const cached = await readListCache(cacheKey);
+    const cached = isAuctionsEnabled() ? null : await readListCache(cacheKey);
     if (cached) return res.json(cached);
 
     const { whereClause, params, orderBy, pageNum, pageSize, offset, cursorWhere, cursorParams, sort, sortConfig } = buildListingSearchContext(mergedQuery);
@@ -77,7 +79,7 @@ async function executeListingSearch(req, res, next, extraQuery = {}) {
 
     const listRes = await query(
       `SELECT
-          a.id,
+          a.id, a.auction_id, a.expires_at,
           a.titre AS titre,
           a.titre AS title,
           a.prix AS prix,
@@ -173,7 +175,7 @@ async function executeListingSearch(req, res, next, extraQuery = {}) {
       },
     };
 
-    await writeListCache(cacheKey, payload, 15_000);
+    if (!isAuctionsEnabled()) await writeListCache(cacheKey, payload, 15_000);
     return res.json(payload);
   } catch (err) {
     next(err);
@@ -210,7 +212,14 @@ const baseListingSchema = Joi.object({
 const createSchema = baseListingSchema.fork(
   ['description'],
   (f) => f.required()
-);
+).keys({
+  auction: Joi.object({
+    duration_days: Joi.number().valid(3, 5, 7).required(),
+    reserve_price: Joi.number().integer().min(1).max(100000000).allow(null),
+    reserve_visible: Joi.boolean().default(false),
+    buy_now_price: Joi.number().integer().min(1).max(100000000).allow(null),
+  }),
+});
 
 const updateSchema = baseListingSchema.fork(
   ['category_id', 'commune_id', 'condition'],
@@ -304,7 +313,7 @@ router.get('/mine', authenticate, async (req, res, next) => {
   try {
     const result = await query(
       `SELECT
-          a.id,
+          a.id, a.auction_id,
           a.titre,
           a.prix,
           a.condition,
@@ -435,7 +444,8 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
        LEFT JOIN annonce_images img ON img.annonce_id = a.id
        WHERE a.id = $1
          AND a.deleted_at IS NULL
-         AND (a.status = 'active' OR a.user_id = $2 OR $3::boolean = TRUE)
+         AND (a.status = 'active' OR (a.auction_id IS NOT NULL AND a.status IN ('sold','expired')
+           AND ${isAuctionsEnabled() ? 'TRUE' : 'FALSE'}) OR a.user_id = $2 OR $3::boolean = TRUE)
        GROUP BY a.id, cat.id, parent.id, com.id, prov.id, u.id, seller_com.id, seller_prov.id`,
       [id, req.user?.id ?? null, Boolean(req.user?.is_admin)]
     );
@@ -480,11 +490,22 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 
 // ── POST /api/listings — Créer ───────────────────────────────
 
-router.post('/', authenticate, rateLimitAnnonces, async (req, res, next) => {
+router.post('/', (req, res, next) => {
+  if (req.body?.auction && !isAuctionsEnabled()) return res.sendStatus(404);
+  next();
+}, authenticate, rateLimitAnnonces, async (req, res, next) => {
   try {
     const { error, value } = createSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
+    if (value.auction) {
+      const { reserve_price: reserve, reserve_visible: visible, buy_now_price: buy } = value.auction;
+      if (req.user.is_pro || value.is_troc || value.is_free || !Number.isInteger(value.price) ||
+          value.price <= 0 || (reserve && reserve < value.price) || (visible && !reserve) ||
+          (buy && buy <= Math.max(value.price, reserve || 0))) {
+        return res.status(400).json({ error: 'Vérifiez les conditions de votre enchère.' });
+      }
+    }
     const title = (value.title || value.titre || '').trim();
     const description = value.description?.trim();
     const priceNegotiable = value.price_negotiable || value.is_negotiable || false;
@@ -496,7 +517,7 @@ router.post('/', authenticate, rateLimitAnnonces, async (req, res, next) => {
     const rawMetadata = Object.prototype.hasOwnProperty.call(value, 'metadata') ? value.metadata : {};
     const { category, metadata } = await resolveListingCategoryMetadata(value.category_id, rawMetadata);
     const isDonListing = isDonCategory(category.slug);
-    const price = isDonListing ? 0 : (value.is_free ? null : value.price);
+    const price = value.auction ? value.price : isDonListing ? 0 : (value.is_free ? null : value.price);
 
     if (!title) {
       return res.status(400).json({ error: 'Le titre est requis.' });
@@ -530,7 +551,7 @@ router.post('/', authenticate, rateLimitAnnonces, async (req, res, next) => {
           value.category_id,
           value.commune_id,
           value.condition,
-          priceNegotiable,
+          value.auction ? false : priceNegotiable,
           value.phone || null,
           value.contre_quoi || null,
           isTroc,
@@ -547,6 +568,11 @@ router.post('/', authenticate, rateLimitAnnonces, async (req, res, next) => {
         [req.user.id]
       );
 
+      if (value.auction) {
+        const auction = await createAuction(client, ins.rows[0].id, { ...value.auction, starting_price: price });
+        ins.rows[0].auction_id = auction.id;
+        ins.rows[0].expires_at = auction.ends_at;
+      }
       return ins.rows[0];
     });
 
@@ -753,11 +779,12 @@ router.put('/:id', authenticate, async (req, res, next) => {
         await assertActiveListingCapacity(client, req.user, { excludeListingId: id });
       }
       return client.query(
-        `UPDATE annonces SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${p} RETURNING *`,
+        `UPDATE annonces SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${p} AND auction_id IS NULL RETURNING *`,
         params
       );
     });
 
+    if (!result.rowCount) return res.status(409).json({ error: 'Cette annonce est une enchère. Contactez le support.' });
     flagIfSuspicious(id).catch((err) =>
       console.error('[antiScam] Erreur revalidation:', err.message)
     );
@@ -792,6 +819,7 @@ router.delete('/:id', authenticate, async (req, res, next) => {
     }
 
     await withTransaction(async (client) => {
+      await cancelBeforeFirstBid(client, id);
       await client.query(
         `UPDATE annonces SET deleted_at = NOW(), delete_reason = $1 WHERE id = $2`,
         [reason, id]
@@ -889,7 +917,7 @@ router.post('/:id/signaler', authenticate, async (req, res, next) => {
 router.patch('/:id/mark-given', authenticate, async (req, res, next) => {
   try {
     const listing = await query(
-      `SELECT a.id, a.user_id, a.status, a.metadata, cat.slug AS category_slug
+      `SELECT a.id, a.auction_id, a.user_id, a.status, a.metadata, cat.slug AS category_slug
        FROM annonces a
        LEFT JOIN categories cat ON cat.id = a.category_id
        WHERE a.id = $1 AND a.deleted_at IS NULL`,
@@ -900,6 +928,7 @@ router.patch('/:id/mark-given', authenticate, async (req, res, next) => {
     if (listing.rows[0].user_id !== req.user.id) {
       return res.status(403).json({ error: 'Vous ne pouvez modifier que vos propres annonces.' });
     }
+    if (listing.rows[0].auction_id) return res.status(409).json({ error: 'Cette annonce est une enchère.' });
     if (!isDonCategory(listing.rows[0].category_slug)) {
       return res.status(400).json({ error: 'Cette action est r?serv?e aux annonces de don.' });
     }
@@ -909,7 +938,7 @@ router.patch('/:id/mark-given', authenticate, async (req, res, next) => {
        SET status = 'completed',
            metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('given_at', NOW()),
            updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND auction_id IS NULL
        RETURNING *`,
       [req.params.id]
     );
@@ -933,6 +962,7 @@ router.post('/:id/photo-upload-failed', authenticate, async (req, res, next) => 
          AND user_id = $2
          AND status = 'active'
          AND deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM auction_bids WHERE auction_id=annonces.auction_id)
        RETURNING id, status`,
       [req.params.id, req.user.id]
     );
@@ -983,12 +1013,13 @@ router.patch('/:id/status', authenticate, async (req, res, next) => {
          SET status = $2,
              updated_at = NOW(),
              metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('status_updated_at', NOW()::text)
-         WHERE id = $1
+         WHERE id = $1 AND auction_id IS NULL
          RETURNING *`,
         [req.params.id, nextStatus]
       );
     });
 
+    if (!updated.rowCount) return res.status(409).json({ error: 'Cette annonce est une enchère. Contactez le support.' });
     const conversationRows = await query(
       `SELECT id, buyer_id
        FROM conversations
@@ -1066,12 +1097,14 @@ router.post('/:id/renew', authenticate, async (req, res, next) => {
              expires_at = NOW() + INTERVAL '60 days',
              updated_at = NOW()
          WHERE id = $1
+           AND auction_id IS NULL
          RETURNING id, status, published_at, expires_at, updated_at`,
         [listing.id]
       );
     });
 
     void clearListCache();
+    if (!updated.rowCount) return res.status(409).json({ error: 'Utilisez la remise en vente de l’enchère.' });
     return res.json({ data: updated.rows[0] });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
@@ -1088,7 +1121,7 @@ router.get('/user/:userId', optionalAuth, async (req, res, next) => {
     const offset   = (pageNum - 1) * pageSize;
 
     const result = await query(
-      `SELECT a.id, a.titre, a.prix, a.condition, a.created_at, a.nb_vues AS view_count, a.status, a.metadata,
+      `SELECT a.id, a.auction_id, a.expires_at, a.titre, a.prix, a.condition, a.created_at, a.nb_vues AS view_count, a.status, a.metadata,
               cat.name AS category_name,
               com.name AS commune_name,
               u.id AS seller_id, u.prenom AS seller_prenom, u.nom AS seller_nom,

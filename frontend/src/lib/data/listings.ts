@@ -1,3 +1,4 @@
+import { AUCTIONS_ENABLED } from '@/lib/features'
 import { listingsApi, messagesApi, metaApi, usersApi } from '@/lib/api'
 import { FALLBACK_CATEGORIES, normalizeCategoryTree, type CategoryNode } from '@/lib/categoryCatalog'
 import { demoOr } from '@/lib/demo'
@@ -63,6 +64,9 @@ export function normalizeListing(value: unknown): ListingSearchItem | null {
     created_at: asText(item.created_at) || undefined,
     boosted_until: asText(item.boosted_until ?? item.boost_expires_at) || null,
     contre_quoi: asText(item.contre_quoi) || null,
+    ...(AUCTIONS_ENABLED && item.auction_id ? {
+      auction_id: Number(item.auction_id), auction_ends_at: asText(item.auction_ends_at),
+    } : {}),
     is_troc: Boolean(item.is_troc),
     commune_id: asText(item.commune_id) || (typeof item.commune_id === 'number' ? String(item.commune_id) : null),
     province_id: asText(item.province_id) || (typeof item.province_id === 'number' ? String(item.province_id) : null),
@@ -267,6 +271,9 @@ export function normalizeDetail(value: unknown): ListingDetail {
     created_at: asText(item.created_at) || undefined,
     updated_at: asText(item.updated_at) || undefined,
     contre_quoi: asText(item.contre_quoi) || null,
+    ...(AUCTIONS_ENABLED && item.auction_id ? {
+      auction_id: Number(item.auction_id), auction_ends_at: asText(item.auction_ends_at),
+    } : {}),
     is_troc: Boolean(item.is_troc),
     metadata: asRecord(item.metadata),
     images,

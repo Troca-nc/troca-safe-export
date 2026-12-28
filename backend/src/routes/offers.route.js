@@ -52,7 +52,7 @@ router.post('/offers', validate(createSchema), async (req, res, next) => {
          FROM conversations c
          JOIN annonces a ON a.id = c.annonce_id
          JOIN users u ON u.id = c.seller_id
-         WHERE c.id = $1`,
+         WHERE c.id = $1 AND a.auction_id IS NULL`,
         [conv_id]
       );
       if (!conv.rows[0]) throw Object.assign(new Error('Conversation introuvable'), { status: 404 });

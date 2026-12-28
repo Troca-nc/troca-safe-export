@@ -1,7 +1,7 @@
 'use strict';
 
 const { withTransaction } = require('../config/database');
-const { sendNewMessageEmail } = require('./emailService');
+const { sendNewMessageEmail, sendMail } = require('./emailService');
 
 const MAX_ATTEMPTS = 5;
 
@@ -22,7 +22,7 @@ async function enqueueMessageEmail(client, { messageId, conversationId, recipien
 async function deliverNextMessageEmail() {
   return withTransaction(async client => {
     const { rows } = await client.query(
-      `SELECT id, message_id, conversation_id, recipient_user_id, attempts
+      `SELECT id, notification_id, message_id, conversation_id, recipient_user_id, attempts
        FROM message_email_outbox
        WHERE status = 'pending' AND available_at <= NOW()
        ORDER BY available_at, id
@@ -31,7 +31,12 @@ async function deliverNextMessageEmail() {
     const item = rows[0];
     if (!item) return null;
 
-    const targetResult = await client.query(
+    const targetResult = item.notification_id ? await client.query(
+      `SELECT u.email, n.title, n.body FROM notifications n
+       JOIN users u ON u.id=n.user_id
+       WHERE n.id=$1 AND n.user_id=$2 AND u.deleted_at IS NULL`,
+      [item.notification_id, item.recipient_user_id]
+    ) : await client.query(
       `SELECT recipient.email, recipient.prenom,
               TRIM(CONCAT(sender.prenom, ' ', sender.nom)) AS sender_name,
               COALESCE(a.titre, e.title, 'votre échange') AS subject_title
@@ -59,7 +64,11 @@ async function deliverNextMessageEmail() {
     let errorCode = null;
     let cancelled = false;
     try {
-      const result = await sendNewMessageEmail(
+      const result = item.notification_id ? await sendMail({
+        to: target.email,
+        subject: target.title,
+        text: target.body,
+      }) : await sendNewMessageEmail(
         target.email,
         target.prenom,
         target.sender_name || 'Un utilisateur',

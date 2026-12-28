@@ -10,10 +10,17 @@ function toBoolean(value) {
   return value === true || value === 'true' || value === 1 || value === '1'
 }
 
+function auctionFields(row) {
+  return row.auction_id && require('../config/features').isAuctionsEnabled()
+    ? { auction_id: row.auction_id, auction_ends_at: row.expires_at }
+    : {};
+}
+
 function mapListingSearchRow(row) {
   const coverImage = row.cover_image_thumbnail ?? row.cover_image ?? null
   return {
     id: row.id,
+    ...auctionFields(row),
     titre: row.titre ?? row.title ?? '',
     title: row.title ?? row.titre ?? '',
     prix: row.prix ?? row.price ?? null,
@@ -139,6 +146,7 @@ function mapListingDetailResponse(listing, isFavorited = false) {
   return {
     data: {
       id: listing.id,
+      ...auctionFields(listing),
       titre: listing.titre,
       title: listing.titre,
       prix: listing.prix,
@@ -179,6 +187,7 @@ function mapListingDetailResponse(listing, isFavorited = false) {
 function mapUserListingRow(row) {
   return {
     id: row.id,
+    ...auctionFields(row),
     titre: row.titre ?? row.title ?? '',
     title: row.title ?? row.titre ?? '',
     prix: row.prix ?? row.price ?? null,

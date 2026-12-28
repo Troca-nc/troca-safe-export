@@ -1,5 +1,7 @@
 'use client'
 
+import { AUCTIONS_ENABLED } from '@/lib/features'
+import { AuctionClock } from '@/components/annonces/AuctionPanel'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
@@ -283,7 +285,11 @@ export default function ListingCard({ listing, className = '', boosted, featured
           <h3 className="line-clamp-2 text-body-sm font-medium text-ink">
             {listing.title}
           </h3>
-          {level2 ? null : (
+          {AUCTIONS_ENABLED && listing.auction_ends_at && <div className="flex flex-wrap items-center gap-2 text-caption text-ink">
+            <span className="rounded-pill bg-ink px-2 py-1 text-cream">Enchères</span>
+            <AuctionClock endsAt={listing.auction_ends_at} />
+          </div>}
+          {level2 && !listing.auction_id ? null : (
             <div className={`font-display text-price font-normal ${priceClassName}`}>
               {priceText}
             </div>

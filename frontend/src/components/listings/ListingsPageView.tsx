@@ -1,5 +1,6 @@
 'use client'
 
+import { AUCTIONS_ENABLED } from '@/lib/features'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Bell, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
@@ -224,6 +225,7 @@ export default function ListingsPageView({ title, subtitle, categorySlug = '', a
     price_min: filters.price_min,
     price_max: filters.price_max,
     condition: filters.condition,
+    ...(AUCTIONS_ENABLED && filters.auctions ? { auctions: filters.auctions } : {}),
     troc: filters.troc,
     lat: filters.lat,
     lng: filters.lng,
@@ -260,6 +262,7 @@ export default function ListingsPageView({ title, subtitle, categorySlug = '', a
   const activeChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; remove: () => void }> = []
     if (!categorySlug && selectedCategory) chips.push({ key: 'category', label: selectedCategory.name, remove: () => updateFilter('category', '') })
+    if (filters.auctions === 'true') chips.push({ key: 'auctions', label: 'Enchères', remove: () => updateFilter('auctions', '') })
     if (filters.troc === 'true') chips.push({ key: 'troc', label: 'Troc', remove: () => updateFilter('troc', '') })
     if (selectedProvince) chips.push({ key: 'province', label: selectedProvince.name, remove: () => updateFilter('province_id', '') })
     if (selectedCommune) chips.push({ key: 'commune', label: selectedCommune.name, remove: () => updateFilter('commune_id', '') })
@@ -385,8 +388,11 @@ export default function ListingsPageView({ title, subtitle, categorySlug = '', a
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex rounded-control border border-warm-border bg-cream-sunken p-1">
-              <button type="button" onClick={() => updateFilter('troc', '')} className={`min-h-11 flex-1 rounded-control px-4 text-label sm:flex-none ${filters.troc !== 'true' ? 'bg-cream-surface shadow-card' : 'text-ink/65'}`} aria-pressed={filters.troc !== 'true'}>Annonces</button>
+              <button type="button" onClick={() => updateFilter('troc', '')} className={`min-h-11 flex-1 rounded-control px-4 text-label sm:flex-none ${filters.troc !== 'true' && !filters.auctions ? 'bg-cream-surface shadow-card' : 'text-ink/65'}`} aria-pressed={filters.troc !== 'true' && !filters.auctions}>Annonces</button>
               <button type="button" onClick={() => updateFilter('troc', 'true')} className={`min-h-11 flex-1 rounded-control px-4 text-label sm:flex-none ${filters.troc === 'true' ? 'bg-cream-surface shadow-card' : 'text-ink/65'}`} aria-pressed={filters.troc === 'true'}>Troc</button>
+              {AUCTIONS_ENABLED && <button type="button" onClick={() => updateFilter('auctions', 'true')}
+                aria-pressed={filters.auctions === 'true'}
+                className={`min-h-11 flex-1 rounded-control px-2 text-label sm:flex-none ${filters.auctions ? 'bg-cream-surface shadow-card' : 'text-ink/65'}`}>Enchères</button>}
             </div>
             <div className="flex items-center gap-3">
               {activeFilterCount > 0 ? <button type="button" onClick={resetAll} className="hidden min-h-11 items-center gap-2 text-label text-[var(--color-error)] md:inline-flex"><X className="h-4 w-4" /> Réinitialiser ({activeFilterCount})</button> : null}

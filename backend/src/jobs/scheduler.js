@@ -407,6 +407,7 @@ function startListingExpiryJob() {
             SET status = 'expired',
                 updated_at = NOW()
             WHERE a.status = 'active'
+              AND a.auction_id IS NULL
               AND a.expires_at < NOW()
               AND a.deleted_at IS NULL
             RETURNING a.id, a.titre, a.user_id

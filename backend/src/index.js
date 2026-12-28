@@ -214,6 +214,7 @@ app.get('/api/internal/observability', internalAuth, async (_req, res) => {
 // ── Routes API ────────────────────────────────────────────────
 
 app.use('/api/auth', authLimiter, authRouter);
+app.use('/api/auctions', require('./routes/auctions'));
 app.use('/api/listings',   annoncesRouter);
 app.use('/api/users/notifications', notificationsRouter);
 app.use('/api/users',      usersRouter);

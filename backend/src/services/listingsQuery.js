@@ -122,6 +122,7 @@ function buildListingSearchContext(rawQuery = {}) {
     province_id,
     condition,
     troc,
+    auctions,
     transaction,
     type_bien,
     type_service,
@@ -198,6 +199,12 @@ function buildListingSearchContext(rawQuery = {}) {
     p += 1
   }
 
+  if (require('../config/features').isAuctionsEnabled()) {
+    conditions.push('(a.auction_id IS NULL OR a.expires_at > clock_timestamp())')
+  }
+  if (require('../config/features').isAuctionsEnabled() && String(auctions) === 'true') {
+    conditions.push('a.auction_id IS NOT NULL')
+  }
   if (String(troc) === 'true') {
     conditions.push(`COALESCE(a.is_troc, FALSE) = TRUE`)
     conditions.push(`COALESCE(a.troc_status, 'open') = 'open'`)

@@ -1,3 +1,4 @@
+import { AUCTIONS_ENABLED } from '@/lib/features'
 import type { PublishingDraft } from '@/types/publishing'
 
 export type MissingField = { key: keyof PublishingDraft | 'photos'; label: string }
@@ -14,11 +15,19 @@ export function validatePublishingStep(draft: PublishingDraft, stepId: string, _
         ...required(!draft.categoryId, 'categoryId', 'Catégorie'),
         ...required(draft.description.trim().length < 10, 'description', 'Description de 10 caractères minimum'),
       ]
-    case 'price':
+    case 'price': {
+      const auction = AUCTIONS_ENABLED ? draft.auction : undefined
+      const price = Number(draft.priceXpf)
+      const reserve = Number(auction?.reserve)
+      const buy = Number(auction?.buy)
       return [
+        ...required(Boolean(auction) && (!Number.isInteger(price) || price > 100000000), 'priceXpf', 'Prix de départ entier jusqu’à 100 000 000 XPF'),
+        ...required(Boolean(auction?.reserve) && (!Number.isInteger(reserve) || reserve < price || reserve > 100000000), 'auction', 'La réserve doit être au moins égale au prix de départ.'),
+        ...required(Boolean(auction?.buy) && (!Number.isInteger(buy) || buy <= Math.max(price, reserve || 0) || buy > 100000000), 'auction', 'L’achat immédiat doit dépasser le prix de départ et la réserve.'),
         ...required(Number(draft.priceXpf) <= 0, 'priceXpf', 'Prix supérieur à zéro'),
         ...required(draft.handoffModes.length === 0, 'handoffModes', 'Choisissez un mode de remise'),
       ]
+    }
     case 'exchange':
       return [
         ...required(Number(draft.priceXpf) <= 0, 'priceXpf', 'Valeur estimée supérieure à zéro'),

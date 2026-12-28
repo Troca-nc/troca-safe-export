@@ -1,5 +1,7 @@
 'use client'
 
+import { AUCTIONS_ENABLED } from '@/lib/features'
+import { useAuthStore } from '@/store/authStore'
 import { ImagePlus, Trash2 } from 'lucide-react'
 
 import { Checkbox, FilterChip, SegmentedControl, Switch } from '@/components/ui/Controls'
@@ -34,6 +36,8 @@ function errorFor(missing: MissingField[], key: MissingField['key']) {
 
 export default function PublishStepFields({ stepId, draft, metadata, photos, missing, update, onAddPhotos, onRemovePhoto, photoLimit, photoMaxSizeMb, photoError }: Props) {
   const mainCategories = metadata.categories.filter((category) => category.depth === 0)
+  const isPro = useAuthStore(state => state.user?.is_pro)
+  const auction = AUCTIONS_ENABLED && !isPro ? draft.auction : undefined
   const selectedCategory = metadata.categories.find((category) => String(category.id) === draft.categoryId)
   const selectedMainCategoryId = selectedCategory ? String(selectedCategory.rootId) : ''
   const subcategories = selectedMainCategoryId
@@ -105,8 +109,50 @@ export default function PublishStepFields({ stepId, draft, metadata, photos, mis
   if (stepId === 'price') {
     return (
       <div className="flex max-w-[620px] flex-col gap-5">
-        <Input label="Prix" type="number" min={10} step={10} suffix="XPF" value={draft.priceXpf} error={errorFor(missing, 'priceXpf')} onChange={(event) => update('priceXpf', event.target.value)} />
-        <Switch label="Prix négociable" checked={draft.negotiable} onChange={(event) => update('negotiable', event.target.checked)} />
+        {AUCTIONS_ENABLED && !isPro && <fieldset className="grid grid-cols-2 gap-2">
+          <legend className="mb-2 text-label font-semibold">Type de vente</legend>
+          {['Prix fixe', 'Enchères'].map((label, index) => (
+            <label key={label} className="flex min-h-11 items-center gap-2 rounded-control border border-warm-border p-3 has-[:checked]:border-ink">
+              <input type="radio" name="sale-type" checked={Boolean(auction) === Boolean(index)}
+                onChange={() => update('auction', index ? { days: 5, reserve: '', visible: false, buy: '' } : undefined)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>}
+        <Input label={auction ? 'Prix de départ' : 'Prix'} type="number" min={auction ? 1 : 10} step={auction ? 1 : 10}
+          suffix="XPF" value={draft.priceXpf} error={errorFor(missing, 'priceXpf')} onChange={event => update('priceXpf', event.target.value)} />
+        {auction ? <>
+          <fieldset className="grid grid-cols-3 gap-2">
+            <legend className="mb-2 text-label font-semibold">Durée de l’enchère</legend>
+            {[3, 5, 7].map(days => <button key={days} type="button" aria-pressed={auction.days === days}
+              className={`min-h-11 rounded-control border border-warm-border text-label ${auction.days === days ? 'bg-ink text-cream' : 'bg-cream-surface text-ink'}`}
+              onClick={() => update('auction', { ...auction, days })}>{days} jours</button>)}
+          </fieldset>
+          <p className="text-body-sm">Pas d’enchère minimum calculé automatiquement : {Number(draft.priceXpf) < 10000 ? 500 : Number(draft.priceXpf) <= 100000 ? 1000 : 5000} XPF</p>
+          <div className="space-y-3 rounded-card border border-warm-border bg-cream-surface p-4">
+            <Input label="Prix de réserve (facultatif)" type="number" suffix="XPF" min={Number(draft.priceXpf)}
+              hint="En dessous, vous n’êtes pas obligé de vendre." value={auction.reserve}
+              onChange={event => update('auction', { ...auction, reserve: event.target.value })} />
+            {auction.reserve && <fieldset>
+              <legend className="text-label font-semibold">Ce que voient les acheteurs</legend>
+              {['Prix caché', 'Prix affiché'].map((label, index) => (
+                <label key={label} className="flex min-h-11 items-center gap-2">
+                  <input type="radio" name="reserve" checked={auction.visible === Boolean(index)}
+                    onChange={() => update('auction', { ...auction, visible: Boolean(index) })} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>}
+          </div>
+          <div className="rounded-card border border-warm-border bg-cream-surface p-4">
+            <Input label="Achat immédiat (facultatif)" type="number" suffix="XPF"
+              min={1 + Math.max(Number(auction.reserve), Number(draft.priceXpf))}
+              value={auction.buy} onChange={event => update('auction', { ...auction, buy: event.target.value })}
+              hint="À ce prix, l’acheteur remporte l’objet et l’enchère se termine." />
+          </div>
+          <p className="text-body-sm">À la fin de l’enchère, vous convenez du paiement et de la remise dans la messagerie. Aucun paiement ne passe par Kalico.</p>
+          {errorFor(missing, 'auction') && <p role="alert" className="text-alert-error">{errorFor(missing, 'auction')}</p>}
+        </> : <Switch label="Prix négociable" checked={draft.negotiable} onChange={event => update('negotiable', event.target.checked)} />}
         <SegmentedControl label="Mode de remise" value={draft.handoffModes[0] ?? 'pickup'} onChange={selectHandoffMode} options={HANDOFF_MODE_OPTIONS.map(({ value, label }) => ({ value, label }))} />
       </div>
     )

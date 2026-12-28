@@ -33,6 +33,7 @@ async function start() {
   }
 
   startAllJobs();
+  const auctionJob = require('./jobs/auctionClose').startAuctionCloseJob();
   const ticketEmailJob = startTicketEmailOutboxJob();
   const campaignNotificationJob = startCampaignNotificationOutboxJob();
   const messageEmailJob = startMessageEmailOutboxJob();
@@ -49,6 +50,7 @@ async function start() {
     stopObservabilityHeartbeat();
     const timeoutMs = Number(process.env.WORKER_SHUTDOWN_TIMEOUT_MS || 60_000);
     const result = await stopSchedulingAndDrain(timeoutMs);
+    auctionJob.stop();
     ticketEmailJob.stop();
     campaignNotificationJob.stop();
     messageEmailJob.stop();

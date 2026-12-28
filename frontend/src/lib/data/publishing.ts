@@ -1,3 +1,4 @@
+import { AUCTIONS_ENABLED } from '@/lib/features'
 import axios from 'axios'
 
 import { bonPlansApi, covoiturageApi, eventsApi, listingsApi, metaApi, uploadApi } from '@/lib/api'
@@ -161,6 +162,12 @@ export async function publishDraft({
       price: numberOrZero(draft.priceXpf),
       is_free: false,
       is_troc: isTroc,
+      ...(AUCTIONS_ENABLED && !isTroc && draft.auction ? { auction: {
+        duration_days: draft.auction.days,
+        reserve_price: Number(draft.auction.reserve) || null,
+        reserve_visible: Boolean(draft.auction.reserve && draft.auction.visible),
+        buy_now_price: Number(draft.auction.buy) || null,
+      } } : {}),
       price_negotiable: isTroc ? false : draft.negotiable,
       is_negotiable: isTroc ? false : draft.negotiable,
       contre_quoi: isTroc ? draft.trocWish.trim() : '',
