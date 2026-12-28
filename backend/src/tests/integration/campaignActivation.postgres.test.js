@@ -622,6 +622,13 @@ async function run() {
       assert.deepStrictEqual(await completeState(), before);
       await stateService.resumeCampaign(undefined, stateArgs); assert.strictEqual((await state()).status, 'active');
     });
+    await check('resume also works with the production varchar status column', async () => {
+      await pool.query('ALTER TABLE campaigns ALTER COLUMN status TYPE varchar(20)');
+      await dispatch();
+      await stateService.pauseCampaign(undefined, stateArgs);
+      await stateService.resumeCampaign(undefined, stateArgs);
+      assert.strictEqual((await state()).status, 'active');
+    });
     console.log(`PostgreSQL campaign activation: ${total} checks passed`);
   } finally {
     if (pool) await pool.end();

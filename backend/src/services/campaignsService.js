@@ -1364,8 +1364,8 @@ async function resumeCampaign(db, { campaignId, userId, isAdmin = false }) {
 
     await q(
       `UPDATE campaigns
-       SET status = $2,
-           starts_at = CASE WHEN $2::varchar = 'active' THEN NOW() ELSE starts_at END,
+       SET status = $2::text,
+           starts_at = CASE WHEN $2::text = 'active' THEN NOW() ELSE starts_at END,
            ends_at = COALESCE($3, ends_at),
            paused_at = NULL,
            updated_at = NOW()

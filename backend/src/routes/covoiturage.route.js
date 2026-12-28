@@ -97,12 +97,11 @@ function parseJson(value, fallback) {
 
 function computeExpiryDate(rideDate, explicitExpiry) {
   if (explicitExpiry) return new Date(explicitExpiry);
-  const base = new Date(`${rideDate}T12:00:00Z`);
-  return new Date(base.getTime() + 24 * 60 * 60 * 1000);
+  return addUtcDays(parseUtcMiddayDate(rideDate), 1);
 }
 
 function parseUtcMiddayDate(value) {
-  const date = new Date(`${value}T12:00:00Z`);
+  const date = new Date(`${value.slice(0, 10)}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -614,11 +613,10 @@ router.post('/', authenticate, async (req, res, next) => {
       return res.status(400).json({ error: 'Date de trajet invalide.' });
     }
 
-    const expiresAt = computeExpiryDate(value.ride_date, value.expires_at);
     const recurrenceEnabled = Boolean(value.recurrence_enabled) && value.recurrence_type !== 'none';
     const recurrenceType = recurrenceEnabled ? value.recurrence_type : 'none';
     const recurrenceDays = recurrenceEnabled ? normalizeRecurrenceDays(value.recurrence_days) : [];
-    const recurrenceBaseDate = parseUtcMiddayDate(value.ride_date) || new Date(`${value.ride_date}T12:00:00Z`);
+    const recurrenceBaseDate = parseUtcMiddayDate(value.ride_date);
     const recurrenceUntil = recurrenceEnabled
       ? value.recurrence_until || formatUtcDate(addUtcDays(recurrenceBaseDate, 30))
       : null;
