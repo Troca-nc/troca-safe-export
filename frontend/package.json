@@ -17,14 +17,14 @@
   "dependencies": {
     "@hookform/resolvers": "^3.3.2",
     "@tanstack/react-query": "^5.100.13",
-    "axios": "^1.6.0",
+    "axios": "1.21.0",
     "clsx": "^2.1.0",
     "date-fns": "^3.0.6",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.344.0",
-    "next": "15.5.24",
-    "papaparse": "^5.5.3",
+    "next": "15.5.28",
+    "papaparse": "5.7.1",
     "pdfjs-dist": "^6.0.227",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
@@ -53,11 +53,13 @@
     "typescript-eslint": "^8.71.0"
   },
   "overrides": {
-    "ws": "8.21.0",
+    "ws": "8.23.0",
+    "follow-redirects": "1.16.2",
+    "source-map-js": "1.2.2",
     "next": {
       "postcss": "8.5.23"
     },
-    "sharp": "0.35.4",
+    "sharp": "0.35.5",
     "browserslist": "4.28.7",
     "baseline-browser-mapping": "2.11.0",
     "postcss-selector-parser@6": "6.1.3"
