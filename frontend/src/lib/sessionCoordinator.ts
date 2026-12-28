@@ -1,7 +1,8 @@
 'use client'
 
 import { normalizeApiBase } from '@/lib/apiBase'
-import { clearStoredTokens, getStoredAccessToken, saveStoredTokens } from '@/lib/tokenStorage'
+import { showToast } from '@/lib/toast'
+import { clearStoredTokens, getStoredAccessToken, isStoredAccessTokenValid, saveStoredTokens } from '@/lib/tokenStorage'
 
 export type SessionStatus = 'bootstrapping' | 'recovering' | 'visitor' | 'authenticated'
 
@@ -15,7 +16,7 @@ type SessionMessage =
   | { type: 'token-request'; source: string }
   | { type: 'token-response'; source: string; target: string; accessToken: string }
   | { type: 'token-update'; source: string; accessToken: string }
-  | { type: 'session-ended'; source: string }
+  | { type: 'session-ended'; source: string; expired?: boolean }
 
 type RefreshFailure = Error & {
   status?: number
@@ -86,6 +87,7 @@ class SessionCoordinator {
   private bootstrapPromise: Promise<SessionSnapshot> | null = null
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private retryAttempt = 0
+  private rejectedToken: string | null = null
 
   constructor() {
     if (typeof window === 'undefined') return
@@ -106,7 +108,7 @@ class SessionCoordinator {
 
   getSnapshot = (): SessionSnapshot => ({
     status: this.status,
-    accessToken: getStoredAccessToken() || null,
+    accessToken: this.getAccessToken(),
     retryAt: this.retryAt,
   })
 
@@ -119,7 +121,12 @@ class SessionCoordinator {
   }
 
   getAccessToken() {
-    return getStoredAccessToken() || null
+    const token = getStoredAccessToken()
+    return this.canReuse(token) ? token : null
+  }
+
+  private canReuse(token: string | null) {
+    return token !== this.rejectedToken && isStoredAccessTokenValid(token)
   }
 
   setAuthenticated(accessToken: string, broadcast = true) {
@@ -142,14 +149,17 @@ class SessionCoordinator {
     this.notify()
   }
 
-  setVisitor(broadcast = false) {
+  setVisitor(broadcast = false, expired = false) {
+    const hadSession = Boolean(getStoredAccessToken()) || this.status === 'recovering'
     clearStoredTokens()
+    this.rejectedToken = null
     this.status = 'visitor'
     this.retryAt = null
     this.retryAttempt = 0
     this.clearRetryTimer()
     this.notify()
-    if (broadcast) this.post({ type: 'session-ended', source: this.tabId })
+    if (broadcast) this.post({ type: 'session-ended', source: this.tabId, expired })
+    if (expired && hadSession) showToast('Votre session a expiré. Veuillez vous reconnecter.', 'info')
   }
 
   bootstrap() {
@@ -162,8 +172,12 @@ class SessionCoordinator {
     return this.bootstrapPromise
   }
 
-  recoverAccessToken() {
+  recoverAccessToken(rejected?: string) {
+    const current = getStoredAccessToken()
+    if (rejected && rejected === current) this.rejectedToken = rejected
     if (this.refreshPromise) return this.refreshPromise
+    const valid = this.getAccessToken()
+    if (valid && this.status === 'authenticated') return Promise.resolve(valid)
     this.refreshPromise = this.recoverAcrossTabs().finally(() => {
       this.refreshPromise = null
     })
@@ -191,7 +205,7 @@ class SessionCoordinator {
 
   private async recoverAcrossTabs() {
     const peerToken = await this.requestPeerToken()
-    if (peerToken) {
+    if (this.canReuse(peerToken)) {
       this.setAuthenticated(peerToken, false)
       return peerToken
     }
@@ -200,7 +214,7 @@ class SessionCoordinator {
     if (lockManager) {
       return lockManager.request(LOCK_NAME, async () => {
         const tokenAfterLock = this.getAccessToken() || await this.requestPeerToken()
-        if (tokenAfterLock) {
+        if (this.canReuse(tokenAfterLock)) {
           this.setAuthenticated(tokenAfterLock, false)
           return tokenAfterLock
         }
@@ -217,7 +231,7 @@ class SessionCoordinator {
 
     while (Date.now() < deadline) {
       const peerToken = this.getAccessToken() || await this.requestPeerToken()
-      if (peerToken) {
+      if (this.canReuse(peerToken)) {
         this.setAuthenticated(peerToken, false)
         return peerToken
       }
@@ -280,7 +294,7 @@ class SessionCoordinator {
       }
 
       const accessToken = payload.data?.access_token?.trim()
-      if (!accessToken) {
+      if (!this.canReuse(accessToken)) {
         throw Object.assign(new Error('Refresh response has no access token'), { status: 503 })
       }
 
@@ -289,7 +303,7 @@ class SessionCoordinator {
     } catch (error) {
       const failure = asRefreshFailure(error)
       if (failure.terminal) {
-        this.setVisitor(true)
+        this.setVisitor(true, true)
       } else {
         this.markRecovering(failure.retryAfterMs)
       }
@@ -347,19 +361,19 @@ class SessionCoordinator {
       return
     }
 
-    if (message.type === 'token-response' && message.target === this.tabId) {
+    if (message.type === 'token-response' && message.target === this.tabId && this.canReuse(message.accessToken)) {
       for (const waiter of [...this.peerWaiters]) waiter(message.accessToken)
       return
     }
 
-    if (message.type === 'token-update') {
+    if (message.type === 'token-update' && this.canReuse(message.accessToken)) {
       this.setAuthenticated(message.accessToken, false)
       for (const waiter of [...this.peerWaiters]) waiter(message.accessToken)
       return
     }
 
     if (message.type === 'session-ended') {
-      this.setVisitor(false)
+      this.setVisitor(false, message.expired)
     }
   }
 

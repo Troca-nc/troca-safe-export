@@ -4,7 +4,8 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig, type AxiosRequestConfig } from 'axios'
 
 import { isDemoMode, showDemoToast } from '@/lib/demoMode'
-import { getStoredAccessToken } from '@/lib/tokenStorage'
+import { getStoredAccessToken, isStoredAccessTokenValid } from '@/lib/tokenStorage'
+export { isStoredAccessTokenValid } from '@/lib/tokenStorage'
 import { normalizeApiBase } from '@/lib/apiBase'
 import { sessionCoordinator } from '@/lib/sessionCoordinator'
 
@@ -54,24 +55,6 @@ function getAuthToken() {
     return ''
   }
   return token
-}
-
-export function isStoredAccessTokenValid(token?: string | null) {
-  if (typeof token !== 'string' || token.trim() === '') return false
-
-  const parts = token.trim().split('.')
-  if (parts.length !== 3) return false
-
-  try {
-    const payloadSegment = parts[1]
-      .replace(/-/g, '+')
-      .replace(/_/g, '/')
-      .padEnd(Math.ceil(parts[1].length / 4) * 4, '=')
-    const payload = JSON.parse(atob(payloadSegment))
-    return typeof payload?.exp === 'number' && payload.exp * 1000 > Date.now()
-  } catch {
-    return false
-  }
 }
 
 function getRequestId() {
@@ -219,7 +202,8 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       try {
-        const accessToken = await sessionCoordinator.recoverAccessToken()
+        const rejected = original.headers.Authorization?.toString().replace(/^Bearer\s+/i, '')
+        const accessToken = await sessionCoordinator.recoverAccessToken(rejected)
         original.headers.Authorization = `Bearer ${accessToken}`
         return api(original)
       } catch (refreshError) {

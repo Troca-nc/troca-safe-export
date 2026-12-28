@@ -890,7 +890,7 @@ router.post('/rides/:id/confirm', authenticate, async (req, res, next) => {
            r.*,
            pt.user_id AS transporter_user_id,
            pt.company_name,
-           pt.pro_logo_url,
+           u.pro_logo_url,
            u.prenom AS transporter_prenom,
            u.nom AS transporter_nom,
            u.email AS transporter_email,

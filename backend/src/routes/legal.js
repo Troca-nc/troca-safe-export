@@ -106,7 +106,7 @@ router.get('/users/me/export', authenticate, async (req, res, next) => {
         [userId]
       ),
       queryOptional(
-        `SELECT id, user_id, label, filters, active, last_sent, created_at
+        `SELECT id, user_id, label, filters, status = 'active' AS active, last_sent_at AS last_sent, created_at
          FROM search_alerts
          WHERE user_id = $1
          ORDER BY created_at DESC`,
@@ -133,16 +133,16 @@ router.get('/users/me/export', authenticate, async (req, res, next) => {
         [userId]
       ),
       queryOptional(
-        `SELECT id, user_id, plan, status, payment_provider, current_period_end, created_at, updated_at
+        `SELECT id, user_id, plan_id AS plan, status, provider AS payment_provider, current_period_end, created_at, updated_at
          FROM subscriptions
          WHERE user_id = $1
          ORDER BY created_at DESC`,
         [userId]
       ),
       queryOptional(
-        `SELECT id, user_id, listing_id, amount_xpf, payment_provider, status, created_at
-         FROM boosts
-         WHERE user_id = $1
+        `SELECT id, author_id AS user_id, listing_id, price_xpf AS amount_xpf, status, created_at
+         FROM listing_boosts
+         WHERE author_id = $1
          ORDER BY created_at DESC`,
         [userId]
       ),
@@ -178,7 +178,7 @@ router.get('/users/me/export', authenticate, async (req, res, next) => {
         [userId]
       ),
       queryOptional(
-        `SELECT id, user_id, analytics, marketing, created_at
+        `SELECT user_id, analytics, marketing, created_at
          FROM rgpd_consentements
          WHERE user_id = $1`,
         [userId]

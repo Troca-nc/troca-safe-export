@@ -780,12 +780,12 @@ router.post('/:id/send', authenticate, async (req, res, next) => {
     await Promise.all([
       createNotification(quote.pro_id, {
         type: 'quote_sent',
-        title: '📄 Devis envoyé',
+        title: 'Devis envoyé',
         body: `${quote.requester_name} · ${quote.subject}`,
         href: '/pro/dashboard/devis',
       }),
       sendPushToUser(quote.pro_id, {
-        title: '📄 Devis envoyé',
+        title: 'Devis envoyé',
         body: `${quote.requester_name} · ${quote.subject}`,
         data: { type: 'quote_sent', quoteId },
       }).catch(() => {}),
@@ -933,12 +933,12 @@ router.post('/:id/accept', optionalAuth, async (req, res, next) => {
     await Promise.all([
       createNotification(quote.pro_id, {
         type: 'quote_accepted',
-        title: '✅ Devis accepté',
+        title: 'Devis accepté',
         body: `${quote.requester_name} · ${quote.subject}`,
         href: '/pro/dashboard/devis',
       }),
       sendPushToUser(quote.pro_id, {
-        title: '✅ Devis accepté',
+        title: 'Devis accepté',
         body: `${quote.requester_name} a accepté votre devis`,
         data: { type: 'quote_accepted', quoteId },
       }).catch(() => {}),
@@ -998,12 +998,12 @@ router.post('/:id/refuse', optionalAuth, async (req, res, next) => {
     await Promise.all([
       createNotification(quote.pro_id, {
         type: 'quote_refused',
-        title: '❌ Devis refusé',
+        title: 'Devis refusé',
         body: `${quote.requester_name} · ${quote.subject}`,
         href: '/pro/dashboard/devis',
       }),
       sendPushToUser(quote.pro_id, {
-        title: '❌ Devis refusé',
+        title: 'Devis refusé',
         body: `${quote.requester_name} a refusé votre devis`,
         data: { type: 'quote_refused', quoteId },
       }).catch(() => {}),

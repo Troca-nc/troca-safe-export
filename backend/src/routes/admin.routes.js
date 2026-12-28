@@ -541,6 +541,8 @@ router.get('/health/errors', async (req, res, next) => {
 router.get('/health/slow-queries', async (req, res, next) => {
   try {
     const limit = Math.min(100, Math.max(1, toInt(req.query.limit, 20)))
+    const extension = await query("SELECT to_regclass('pg_stat_statements') IS NOT NULL AS available")
+    if (!extension.rows[0].available) return res.json({ data: [], available: false })
     const result = await query(
       `SELECT
          query,

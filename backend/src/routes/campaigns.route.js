@@ -55,7 +55,7 @@ const weeklySelectionSchema = Joi.object({
 });
 
 router.get('/public/config', (_req, res) => {
-  return res.json({ data: { enabled: isProAdvertisingEnabled(), ...getPublicCampaignConfig() } });
+  return res.json({ data: isProAdvertisingEnabled() ? { enabled: true, ...getPublicCampaignConfig() } : { enabled: false } });
 });
 
 function buildCampaignPricing(value) {

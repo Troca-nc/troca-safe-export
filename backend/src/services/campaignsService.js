@@ -941,7 +941,7 @@ async function notifyWeeklyBonPlanSelectionReminder(db) {
             u.email,
             u.telephone,
             COALESCE(u.pro_company_name, NULLIF(TRIM(CONCAT_WS(' ', u.prenom, u.nom)), ''), u.email) AS display_name,
-            COUNT(*) FILTER (WHERE c.metadata->>'weekly_featured_week' = $2) AS selected_count
+            COUNT(*) FILTER (WHERE c.metadata->>'weekly_featured_week' = $1) AS selected_count
      FROM campaigns c
      JOIN users u ON u.id = c.user_id
      WHERE c.type = 'bon_plan'
@@ -950,7 +950,7 @@ async function notifyWeeklyBonPlanSelectionReminder(db) {
        AND COALESCE(c.metadata->>'pricing_plan', '') = 'unlimited'
      GROUP BY u.id
      HAVING COUNT(*) > 0
-        AND COUNT(*) FILTER (WHERE c.metadata->>'weekly_featured_week' = $2) < 2`,
+        AND COUNT(*) FILTER (WHERE c.metadata->>'weekly_featured_week' = $1) < 2`,
     [weekKey]
   );
 
@@ -1365,7 +1365,7 @@ async function resumeCampaign(db, { campaignId, userId, isAdmin = false }) {
     await q(
       `UPDATE campaigns
        SET status = $2,
-           starts_at = CASE WHEN $2 = 'active' THEN NOW() ELSE starts_at END,
+           starts_at = CASE WHEN $2::varchar = 'active' THEN NOW() ELSE starts_at END,
            ends_at = COALESCE($3, ends_at),
            paused_at = NULL,
            updated_at = NOW()

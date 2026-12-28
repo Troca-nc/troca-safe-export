@@ -158,7 +158,7 @@ router.post('/conversations', messageLimiter, validate({ body: startConversation
     loadMessageNotificationTarget(result.conversationId, result.sellerId).then((target) => {
       if (!target) return;
       sendPushToUser(result.sellerId, {
-        title: `💬 ${sender}`,
+        title: `${sender}`,
         body: result.message.content?.slice(0, 100) || 'Nouveau message',
         data: { type: 'new_message', convId: result.conversationId },
       }).catch(() => {});
@@ -204,7 +204,7 @@ router.post('/conversations/:id', messageLimiter, validate({ body: sendMessageSc
               : result.message.content?.slice(0, 100) ?? 'Nouveau message';
 
         sendPushToUser(result.recipientId, {
-          title: `💬 ${sender}`,
+          title: `${sender}`,
           body: notificationBody,
           data: { type: 'new_message', convId: id },
         }).catch(() => {});
@@ -220,7 +220,7 @@ router.post('/conversations/:id', messageLimiter, validate({ body: sendMessageSc
         if (!autoReply?.message) return;
         emitNewMessage(id, { ...autoReply.message, conversation_id: id }, autoReply.recipientId);
         sendPushToUser(autoReply.recipientId, {
-          title: '💬 Réponse automatique',
+          title: 'Réponse automatique',
           body: String(autoReply.message.content || '').slice(0, 120) || 'Réponse automatique',
           data: { type: 'new_message', convId: id },
         }).catch(() => {});

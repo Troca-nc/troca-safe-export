@@ -60,19 +60,10 @@ async function executeListingSearch(req, res, next, extraQuery = {}) {
     const cached = await readListCache(cacheKey);
     if (cached) return res.json(cached);
 
-    const { whereClause, params, orderBy, pageNum, pageSize, offset, geo, cursorWhere, cursorParams, sort, sortConfig } = buildListingSearchContext(mergedQuery);
+    const { whereClause, params, orderBy, pageNum, pageSize, offset, cursorWhere, cursorParams, sort, sortConfig } = buildListingSearchContext(mergedQuery);
     const cursorParamCount = cursorParams?.length || 0;
     const limitPlaceholder = params.length + cursorParamCount + 1;
     const offsetPlaceholder = params.length + cursorParamCount + 2;
-    const distanceSelect = geo?.enabled
-      ? `ROUND((
-          ST_Distance(
-            ST_SetSRID(ST_MakePoint(com.longitude, com.latitude), 4326)::geography,
-            ST_SetSRID(ST_MakePoint($${geo.lngParam}, $${geo.latParam}), 4326)::geography
-          ) / 1000.0
-        )::numeric, 1) AS distance_km`
-      : 'NULL::numeric AS distance_km';
-
     const countRes = await query(
       `SELECT COUNT(*) AS total
        FROM annonces a
@@ -102,7 +93,7 @@ async function executeListingSearch(req, res, next, extraQuery = {}) {
           a.nb_vues,
           a.boost_expires_at AS boosted_until,
           ${sortConfig.rankSelect ? `${sortConfig.rankSelect},` : ''}
-          ${distanceSelect},
+          NULL::numeric AS distance_km,
           a.commune_id,
           cat.id AS category_id,
           cat.name AS category_name, cat.slug AS category_slug, cat.icon AS category_icon,

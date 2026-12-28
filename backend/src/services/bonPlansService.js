@@ -197,7 +197,7 @@ async function notifyBonPlanUsers(db, bonPlan, business) {
 
   const baseUrl = process.env.BASE_URL || 'https://kalico.nc';
   const payload = {
-    title: `🏷️ Bon Plan — ${business?.name || bonPlan.business_name}`,
+    title: `Bon Plan - ${business?.name || bonPlan.business_name}`,
     body: bonPlan.title,
     data: { type: 'bon_plan', id: bonPlan.id },
   };
@@ -210,7 +210,7 @@ async function notifyBonPlanUsers(db, bonPlan, business) {
   for (const recipient of recipients) {
     await createNotification(recipient.user_id, {
       type: 'bon_plan',
-      title: `🏷️ Nouveau bon plan — ${business?.name || bonPlan.business_name}`,
+      title: `Nouveau bon plan - ${business?.name || bonPlan.business_name}`,
       body: bonPlan.title,
       href: `/bons-plans/${bonPlan.id}`,
     }).catch(() => {});

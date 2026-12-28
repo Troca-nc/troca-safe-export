@@ -124,13 +124,6 @@ async function runTrocFeedQuery(req, res, isSwipeFeed = false) {
   const cursorParamCount = feedQuery.cursorParams?.length || 0;
   const limitPlaceholder = feedQuery.params.length + cursorParamCount + listExclusion.params.length + 1;
   const offsetPlaceholder = feedQuery.params.length + cursorParamCount + listExclusion.params.length + 2;
-  const distanceSelect = feedQuery.geo?.enabled
-    ? `ROUND((ST_Distance(
-        ST_SetSRID(ST_MakePoint(com.longitude, com.latitude), 4326)::geography,
-        ST_SetSRID(ST_MakePoint($${feedQuery.geo.lngParam}, $${feedQuery.geo.latParam}), 4326)::geography
-      ) / 1000.0)::numeric, 1) AS distance_km`
-    : 'NULL::numeric AS distance_km';
-
   const countRes = await query(
     `SELECT COUNT(*) AS total
      FROM annonces a
@@ -163,7 +156,7 @@ async function runTrocFeedQuery(req, res, isSwipeFeed = false) {
         a.boost_expires_at AS boost_expires_at,
         a.nb_vues,
         a.boost_expires_at AS boosted_until,
-        ${distanceSelect},
+        NULL::numeric AS distance_km,
         a.commune_id,
         cat.id AS category_id,
         cat.name AS category_name,
@@ -330,13 +323,13 @@ router.patch('/proposals/:id/decline', authenticate, async (req, res, next) => {
 
     await createNotification(targetUserId, {
       type: 'troc_declined',
-      title: '❌ Proposition refusee',
+      title: 'Proposition refusée',
       body: 'Votre proposition de troc a ete refusee.',
       href: `/troc/${proposal.listing_id}`,
     }).catch(() => {});
 
     await sendPushToUsers([targetUserId], {
-      title: '❌ Proposition refusee',
+      title: 'Proposition refusée',
       body: 'Votre proposition de troc a ete refusee.',
       data: { type: 'troc_declined', proposal_id: proposalId },
     }).catch(() => {});

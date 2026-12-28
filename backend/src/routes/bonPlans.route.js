@@ -758,7 +758,7 @@ router.put('/notifications/prefs', authenticate, validate({ body: prefsSchema })
     const result = await query(
       `INSERT INTO bon_plan_notification_prefs
          (user_id, notify_all, notify_categories, notify_businesses, via_push, via_email, updated_at)
-       VALUES ($1, COALESCE($2, FALSE), COALESCE($3, '{}'), COALESCE($4, '{}'), COALESCE($5, TRUE), COALESCE($6, FALSE), NOW())
+       VALUES ($1, COALESCE($2, FALSE), COALESCE($3::text[], '{}'), COALESCE($4::text[], '{}'), COALESCE($5, TRUE), COALESCE($6, FALSE), NOW())
        ON CONFLICT (user_id)
        DO UPDATE SET
          notify_all = COALESCE(EXCLUDED.notify_all, bon_plan_notification_prefs.notify_all),

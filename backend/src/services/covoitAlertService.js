@@ -40,8 +40,7 @@ async function triggerCovoiturageAlerts(newRide) {
        ca.via_push,
        ca.via_email,
        u.email,
-       u.prenom,
-       u.expo_push_token
+       u.prenom
      FROM covoit_alerts ca
      JOIN users u ON u.id = ca.user_id
      WHERE ca.active = true
@@ -53,15 +52,15 @@ async function triggerCovoiturageAlerts(newRide) {
             OR LOWER($3) LIKE '%' || LOWER(ca.to_commune) || '%'
             OR LOWER(ca.to_commune) LIKE '%' || LOWER($3) || '%')
        AND (ca.jour_semaine IS NULL OR ca.jour_semaine = $4)
-       AND (ca.heure_min IS NULL OR $5 IS NULL OR $5::time >= ca.heure_min)
-       AND (ca.heure_max IS NULL OR $5 IS NULL OR $5::time <= ca.heure_max)
+       AND (ca.heure_min IS NULL OR $5::time IS NULL OR $5::time >= ca.heure_min)
+       AND (ca.heure_max IS NULL OR $5::time IS NULL OR $5::time <= ca.heure_max)
        AND (ca.last_notified_at IS NULL OR ca.last_notified_at < NOW() - INTERVAL '1 hour')`,
     [newRide.user_id, departure, destination, rideDay, rideTime]
   );
 
   for (const alert of result.rows) {
     const href = `/covoiturage/${newRide.id}`;
-    const title = '🚗 Trajet disponible !';
+    const title = 'Trajet disponible !';
     const body = `${newRide.departure} → ${newRide.destination}`;
 
     if (alert.via_push) {
@@ -89,7 +88,7 @@ async function triggerCovoiturageAlerts(newRide) {
 
     await createNotification(alert.user_id, {
       type: 'ride_alert',
-      title: '🚗 Trajet disponible !',
+      title: 'Trajet disponible !',
       body: `${newRide.departure} → ${newRide.destination}`,
       href,
     });

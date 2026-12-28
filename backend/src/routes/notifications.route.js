@@ -118,7 +118,10 @@ router.get('/', async (req, res, next) => {
     );
 
     return res.json({
-      data:   result.rows,
+      data: result.rows.map(row => ({
+        ...row,
+        title: row.title?.replace(/^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u, ''),
+      })),
       unread: Number(unread.rows[0]?.n ?? 0),
     });
   } catch (err) { next(err); }

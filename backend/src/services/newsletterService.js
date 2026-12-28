@@ -129,13 +129,13 @@ async function buildNewsletterPreview(userId) {
      WHERE a.status = 'active'
        AND a.deleted_at IS NULL
        AND (
-         COALESCE(array_length($2::text[], 1), 0) = 0
-         OR cat.slug = ANY($2::text[])
-         OR cat.name = ANY($2::text[])
+         COALESCE(array_length($1::text[], 1), 0) = 0
+         OR cat.slug = ANY($1::text[])
+         OR cat.name = ANY($1::text[])
        )
      ORDER BY a.created_at DESC
      LIMIT 6`,
-    [userId, normalizeTextList(subscription.categories || [])]
+    [normalizeTextList(subscription.categories || [])]
   );
 
   const items = listingsRes.rows.map(buildListingItem);

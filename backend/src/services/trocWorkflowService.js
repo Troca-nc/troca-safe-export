@@ -76,7 +76,6 @@ async function loadTrocListing(db, listingId) {
        u.nom AS seller_nom,
        u.email AS seller_email,
        u.avatar_url AS seller_avatar,
-       u.expo_push_token AS seller_push_token,
        CASE WHEN u.is_pro = TRUE AND u.pro_expires_at > NOW() THEN TRUE ELSE FALSE END AS seller_is_pro
      FROM annonces a
      JOIN users u ON u.id = a.user_id
@@ -103,11 +102,9 @@ async function loadProposalById(db, proposalId) {
        owner.prenom AS owner_prenom,
        owner.nom AS owner_nom,
        owner.email AS owner_email,
-       owner.expo_push_token AS owner_push_token,
        proposer.prenom AS proposer_prenom,
        proposer.nom AS proposer_nom,
-       proposer.email AS proposer_email,
-       proposer.expo_push_token AS proposer_push_token
+       proposer.email AS proposer_email
      FROM troc_proposals p
      JOIN annonces l ON l.id = p.listing_id
      JOIN users owner ON owner.id = l.user_id
@@ -285,13 +282,13 @@ async function sendTrocProposalNotifications(db, proposal, listing, recipient, a
 
   await createNotification(recipient.id, {
     type: 'troc_proposal',
-    title: `🔄 ${actorName} veut troquer avec vous`,
+    title: `${actorName} veut troquer avec vous`,
     body: listingTitle,
     href: `/troc/${listing.id}`,
   }).catch(() => {});
 
   await sendPushToUser(recipient.id, {
-    title: `🔄 ${actorName} veut troquer avec vous`,
+    title: `${actorName} veut troquer avec vous`,
     body: listingTitle,
     data: { type: 'troc_proposal', listing_id: listing.id, proposal_id: proposal.id },
   }).catch(() => {});
@@ -542,14 +539,14 @@ async function acceptTrocProposal(db, { proposalId, actorId }) {
   }
 
   await sendPushToUser(otherUserId, {
-    title: '✅ Proposition acceptee !',
+    title: 'Proposition acceptée !',
     body: 'Votre proposition de troc a ete acceptee.',
     data: { type: 'troc_accepted', conversation_id: result.conversation.id, proposal_id: proposalId },
   }).catch(() => {});
 
   await createNotification(otherUserId, {
     type: 'troc_accepted',
-    title: '✅ Proposition acceptee !',
+    title: 'Proposition acceptée !',
     body: 'Votre proposition de troc a ete acceptee.',
     href: `/messages/${result.conversation.id}`,
   }).catch(() => {});
@@ -574,14 +571,14 @@ async function declineTrocProposal(db, { proposalId, actorId }) {
     : Number(proposal.listing_owner_id);
 
   await sendPushToUser(otherUserId, {
-    title: '❌ Proposition refusee',
+    title: 'Proposition refusée',
     body: 'Votre proposition de troc a ete refusee.',
     data: { type: 'troc_declined', proposal_id: proposalId },
   }).catch(() => {});
 
   await createNotification(otherUserId, {
     type: 'troc_declined',
-    title: '❌ Proposition refusee',
+    title: 'Proposition refusée',
     body: 'Votre proposition de troc a ete refusee.',
     href: `/troc/${proposal.listing_id}`,
   }).catch(() => {});
@@ -662,13 +659,13 @@ async function counterTrocProposal(db, { proposalId, actorId, counterData }) {
 
   await createNotification(recipientId, {
     type: 'troc_countered',
-    title: '↩️ Contre-proposition recue',
+    title: 'Contre-proposition reçue',
     body: `${formatName(owner.rows[0]?.prenom, owner.rows[0]?.nom)} vous propose un echange different`,
     href: `/troc/${original.listing_id}`,
   }).catch(() => {});
 
   await sendPushToUser(recipientId, {
-    title: '↩️ Contre-proposition recue',
+    title: 'Contre-proposition reçue',
     body: `${formatName(owner.rows[0]?.prenom, owner.rows[0]?.nom)} vous propose un echange different`,
     data: { type: 'troc_countered', proposal_id: created.rows[0].id },
   }).catch(() => {});
@@ -864,7 +861,7 @@ async function confirmTrocCycleParticipation(db, { cycleId, userId }) {
   ).catch(() => {});
 
   await sendPushToUsers(finalCycle.participant_ids, {
-    title: '🎉 Troc en chaine confirme !',
+    title: 'Troc en chaîne confirmé !',
     body: 'Tout le monde a dit oui. Organisez vos echanges maintenant.',
     data: { type: 'troc_cycle_confirmed', cycle_id: cycleId, conversation_id: conversation.id },
   }).catch(() => {});
@@ -872,7 +869,7 @@ async function confirmTrocCycleParticipation(db, { cycleId, userId }) {
   for (const participantId of finalCycle.participant_ids) {
     await createNotification(participantId, {
       type: 'troc_cycle_confirmed',
-      title: '🎉 Troc en chaine confirme !',
+      title: 'Troc en chaîne confirmé !',
       body: 'Tout le monde a dit oui. Organisez vos echanges maintenant.',
       href: `/messages/${conversation.id}`,
     }).catch(() => {});

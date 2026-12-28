@@ -437,12 +437,12 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
          COALESCE((
            SELECT COUNT(*)
            FROM covoiturages c
-           WHERE c.user_id = u.id AND c.deleted_at IS NULL
+           WHERE c.user_id = u.id
          ), 0) AS rides_total,
          COALESCE((
            SELECT COUNT(*)
            FROM covoiturages c
-           WHERE c.user_id = u.id AND c.deleted_at IS NULL AND c.status IN ('published', 'full')
+           WHERE c.user_id = u.id AND c.status IN ('published', 'full')
          ), 0) AS rides_active,
          COALESCE((
            SELECT COUNT(*)
@@ -458,7 +458,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.vehicle
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
              AND c.vehicle IS NOT NULL
              AND c.vehicle <> ''
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
@@ -468,7 +467,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.comfort
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
              AND c.comfort IS NOT NULL
              AND c.comfort <> ''
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
@@ -478,7 +476,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.luggage_allowed
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
              AND c.luggage_allowed IS NOT NULL
              AND c.luggage_allowed <> ''
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
@@ -488,7 +485,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.seats_total
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
            LIMIT 1
          ) AS vehicle_capacity,
@@ -496,7 +492,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.music_allowed
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
            LIMIT 1
          ) AS music_allowed,
@@ -504,7 +499,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.no_smoking
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
            LIMIT 1
          ) AS no_smoking,
@@ -512,7 +506,6 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
            SELECT c.animals_allowed
            FROM covoiturages c
            WHERE c.user_id = u.id
-             AND c.deleted_at IS NULL
            ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
            LIMIT 1
          ) AS animals_allowed
@@ -558,8 +551,7 @@ router.get('/drivers/:id/profile', async (req, res, next) => {
          FROM covoiturage_reviews r
          WHERE r.covoiturage_id = c.id
        ) reviews ON TRUE
-       WHERE c.user_id = $1
-         AND c.deleted_at IS NULL
+       WHERE c.user_id = $1 AND c.status <> 'cancelled'
        ORDER BY c.ride_date DESC, c.ride_time DESC, c.created_at DESC
        LIMIT 8`,
       [driverId]
@@ -1020,7 +1012,7 @@ router.post('/:id/book', authenticate, async (req, res, next) => {
       }).catch(() => {});
       await createNotification(req.user.id, {
         type: 'ride_booking_auto_confirmed',
-        title: '✅ Place réservée',
+        title: 'Place réservée',
         body: `Votre place est confirmée sur ${rideLabel}`,
         href: '/covoiturage/reservations',
       }).catch(() => {});
@@ -1031,7 +1023,7 @@ router.post('/:id/book', authenticate, async (req, res, next) => {
         data: { type: 'ride_booking_auto', booking_id: result.booking.id, ride_id: result.ride.id },
       }).catch(() => {});
       await sendPushToUser(req.user.id, {
-        title: '✅ Place réservée',
+        title: 'Place réservée',
         body: `Votre place est confirmée sur ${rideLabel}`,
         data: { type: 'ride_booking_auto_confirmed', booking_id: result.booking.id, ride_id: result.ride.id },
       }).catch(() => {});
@@ -1302,24 +1294,24 @@ router.post('/bookings/:bookingId/accept', authenticate, async (req, res, next) 
 
     await createNotification(result.passenger.id, {
       type: 'ride_booking_accepted',
-      title: '✅ Réservation acceptée !',
+      title: 'Réservation acceptée !',
       body: `${result.driver.prenom || 'Le conducteur'} vous attend sur ${rideLabel}`,
       href: '/covoiturage/reservations',
     }).catch(() => {});
     await createNotification(result.driver.id, {
       type: 'ride_booking_accepted_driver',
-      title: '✅ Réservation confirmée',
+      title: 'Réservation confirmée',
       body: `Vous avez accepté la réservation de ${result.passenger.prenom || 'ce passager'} sur ${rideLabel}`,
       href: '/covoiturage/reservations',
     }).catch(() => {});
 
     await sendPushToUser(result.passenger.id, {
-      title: '✅ Réservation acceptée !',
+      title: 'Réservation acceptée !',
       body: `${result.driver.prenom || 'Le conducteur'} vous attend.`,
       data: { type: 'ride_booking_accepted', booking_id: result.booking.booking_id, ride_id: result.booking.ride_id },
     }).catch(() => {});
     await sendPushToUser(result.driver.id, {
-      title: '✅ Réservation confirmée',
+      title: 'Réservation confirmée',
       body: `Vous avez accepté la réservation de ${result.passenger.prenom || 'ce passager'}.`,
       data: { type: 'ride_booking_accepted_driver', booking_id: result.booking.booking_id, ride_id: result.booking.ride_id },
     }).catch(() => {});
@@ -1407,13 +1399,13 @@ router.post('/bookings/:bookingId/refuse', authenticate, async (req, res, next) 
 
     await createNotification(result.passenger_id, {
       type: 'ride_booking_refused',
-      title: '❌ Proposition refusée',
+      title: 'Proposition refusée',
       body: `${result.driver_prenom || 'Le conducteur'} n'a pas pu accepter votre demande.`,
       href: '/covoiturage/reservations',
     }).catch(() => {});
 
     await sendPushToUser(result.passenger_id, {
-      title: '❌ Proposition refusée',
+      title: 'Proposition refusée',
       body: `${result.driver_prenom || 'Le conducteur'} n'a pas pu accepter votre demande.`,
       data: { type: 'ride_booking_refused', booking_id: result.booking_id, ride_id: result.ride_id },
     }).catch(() => {});

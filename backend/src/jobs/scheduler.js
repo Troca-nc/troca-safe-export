@@ -123,8 +123,7 @@ async function loadOpenTrocListingsByIds(ids = []) {
       a.troc_status,
       u.prenom,
       u.nom,
-      u.email,
-      u.expo_push_token
+      u.email
     FROM annonces a
     JOIN users u ON u.id = a.user_id
     LEFT JOIN categories cat ON cat.id = a.category_id
@@ -155,8 +154,7 @@ async function loadAllOpenTrocListings() {
       a.troc_status,
       u.prenom,
       u.nom,
-      u.email,
-      u.expo_push_token
+      u.email
     FROM annonces a
     JOIN users u ON u.id = a.user_id
     LEFT JOIN categories cat ON cat.id = a.category_id
@@ -187,14 +185,12 @@ async function notifyTrocDirectMatch(anchorListing, candidateListing) {
     prenom: anchorListing.prenom,
     nom: anchorListing.nom,
     email: anchorListing.email,
-    pushToken: anchorListing.expo_push_token,
   };
   const candidateOwner = {
     id: Number(candidateListing.user_id),
     prenom: candidateListing.prenom,
     nom: candidateListing.nom,
     email: candidateListing.email,
-    pushToken: candidateListing.expo_push_token,
   };
 
   const payloads = [
@@ -213,7 +209,7 @@ async function notifyTrocDirectMatch(anchorListing, candidateListing) {
   for (const payload of payloads) {
     const recipientName = formatUserName(payload.recipient.prenom, payload.recipient.nom);
     const counterpartName = formatUserName(payload.counterpart.prenom, payload.counterpart.nom);
-    const title = '🔄 Troc compatible trouvé !';
+    const title = 'Troc compatible trouvé !';
     const body = `${counterpartName} a une annonce qui correspond à votre troc.`;
 
     await createNotification(payload.recipient.id, {
@@ -258,13 +254,12 @@ async function notifyTrocCycle(cycle, listingById) {
       prenom: profile.prenom,
       nom: profile.nom,
       email: profile.email,
-      pushToken: profile.expo_push_token,
     };
   });
 
   for (const participant of participants) {
     const recipientName = formatUserName(participant.prenom, participant.nom);
-    const title = '🔄 Troc en chaîne détecté !';
+    const title = 'Troc en chaîne détecté !';
     const body = "Vous, d'autres troceurs et leurs annonces pouvez tous y gagner.";
 
     await createNotification(participant.participantId, {
@@ -622,13 +617,13 @@ async function expireTrocProposals() {
   for (const row of expired.rows) {
     await createNotification(row.proposer_id, {
       type: 'troc_expired',
-      title: '⏰ Proposition expirée',
+      title: 'Proposition expirée',
       body: "Votre proposition de troc n'a pas reçu de réponse.",
       href: `/troc/${row.listing_id}`,
     }).catch(() => {});
 
     await sendPushToUser(row.proposer_id, {
-      title: '⏰ Proposition expirée',
+      title: 'Proposition expirée',
       body: "Votre proposition de troc n'a pas reçu de réponse.",
       data: { type: 'troc_expired', proposal_id: row.id, listing_id: row.listing_id },
     }).catch(() => {});
@@ -653,7 +648,7 @@ async function expireTrocCycles() {
 
   for (const row of expired.rows) {
     await sendPushToUsers(row.participant_ids || [], {
-      title: '🔄 Cycle Troc expiré',
+      title: 'Cycle Troc expiré',
       body: "Le troc en chaîne n'a pas été confirmé à temps.",
       data: { type: 'troc_cycle_expired', cycle_id: row.id },
     }).catch(() => {});
@@ -871,7 +866,7 @@ async function runAlertJob(frequency) {
 
         if (prefs?.push_search_alert) {
           await sendPushToUser(alert.user_id, {
-            title: `🔔 ${annonces.length} nouvelle${annonces.length > 1 ? 's' : ''} annonce${annonces.length > 1 ? 's' : ''} pour "${alert.label}"`,
+            title: `${annonces.length} nouvelle${annonces.length > 1 ? 's' : ''} annonce${annonces.length > 1 ? 's' : ''} pour "${alert.label}"`,
             body: 'Cliquez pour voir les résultats',
             data: {
               type: 'search_alert',
@@ -1027,7 +1022,7 @@ async function matchImmediateAlerts(annonce) {
         ).catch(() => {});
         if (prefs?.push_search_alert) {
           await sendPushToUser(alert.user_id, {
-            title: `🔔 1 nouvelle annonce pour "${alert.label}"`,
+            title: `1 nouvelle annonce pour "${alert.label}"`,
             body: 'Cliquez pour voir le résultat',
             data: {
               type: 'search_alert',
@@ -1171,7 +1166,7 @@ async function runPerformanceReportsJob() {
 
         if (recipient.push_performance_report) {
           await sendPushToUser(recipient.user_id, {
-            title: '📊 Votre rapport de performance est prêt',
+            title: 'Votre rapport de performance est prêt',
             body: `${report.totals.views.toLocaleString('fr-FR')} vues · ${report.totals.clicks.toLocaleString('fr-FR')} clics`,
             data: {
               type: 'performance_report',
@@ -1237,7 +1232,7 @@ function startReviewReminderJob() {
             AND NOT EXISTS (
               SELECT 1 FROM avis av
               WHERE av.auteur_id  = c.buyer_id
-                AND av.cible_id   = c.seller_id
+                AND av.destinataire_id   = c.seller_id
             )
         `);
 
@@ -1337,13 +1332,13 @@ function startRideReviewReminderJob() {
 
           await createNotification(row.passenger_id, {
             type: 'review',
-            title: '✍️ Notez votre conducteur',
+            title: 'Notez votre conducteur',
             body: `Partagez votre avis sur ${rideLabel} pour aider la communauté.`,
             href: `/covoiturage/reservations?review_booking=${row.booking_id}`,
           }).catch(() => {});
 
           await sendPushToUser(row.passenger_id, {
-            title: '✍️ Notez votre conducteur',
+            title: 'Notez votre conducteur',
             body: `Partagez votre avis sur ${rideLabel}.`,
             data: { type: 'ride_review_reminder', booking_id: row.booking_id, ride_id: row.ride_id },
           }).catch(() => {});
@@ -1404,11 +1399,9 @@ async function runProBookingReminderWindow({
       p.pro_website,
       p.pro_hours,
       p.email AS pro_email,
-      p.expo_push_token AS pro_push_token,
       requester.prenom AS requester_prenom,
       requester.nom AS requester_nom,
-      requester.email AS requester_email,
-      requester.expo_push_token AS requester_push_token
+      requester.email AS requester_email
     FROM pro_bookings b
     JOIN users p ON p.id = b.pro_id
     LEFT JOIN users requester ON requester.id = b.requester_user_id
@@ -1546,7 +1539,7 @@ function startProBookingReminderJob() {
           windowStartHours: 23.75,
           windowEndHours: 24.25,
           reminderLabel: 'J-1',
-          notificationTitle: '📅 Rendez-vous demain',
+          notificationTitle: 'Rendez-vous demain',
           notificationBody: (row, proName, partnerName, when) => `Rendez-vous avec ${proName} ? ${when}`,
           emailIntro: (role, row, proName, when) => role === 'client'
             ? `Votre rendez-vous avec ${proName} approche.`
@@ -1559,7 +1552,7 @@ function startProBookingReminderJob() {
           windowStartHours: 1.75,
           windowEndHours: 2.25,
           reminderLabel: 'H-2',
-          notificationTitle: '⏰ Rendez-vous dans 2 heures',
+          notificationTitle: 'Rendez-vous dans 2 heures',
           notificationBody: (row, proName, partnerName, when) => `Préparez votre rendez-vous avec ${proName} · ${when}`,
           emailIntro: (role, row, proName, when) => role === 'client'
             ? `Votre rendez-vous avec ${proName} est prévu dans moins de 2 heures.`

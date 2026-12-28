@@ -28,10 +28,10 @@ router.post('/push-token', validate(schema), async (req, res, next) => {
     const { token, platform } = req.body;
 
     await query(`
-      INSERT INTO push_tokens (user_id, token, platform, updated_at)
-      VALUES ($1, $2, $3, NOW())
+      INSERT INTO push_tokens (user_id, token, platform)
+      VALUES ($1, $2, $3)
       ON CONFLICT (token)
-      DO UPDATE SET user_id = $1, platform = $3, updated_at = NOW()
+      DO UPDATE SET user_id = $1, platform = $3
     `, [req.user.id, token, platform]);
 
     return res.json({ ok: true });

@@ -165,12 +165,11 @@ async function loadLaunchPackSnapshot(client, proId) {
        COALESCE((
          SELECT COUNT(*)::int
          FROM annonces a
-         JOIN pro_listing_stats pls ON pls.listing_id = a.id
          WHERE a.user_id = u.id
            AND a.status = 'active'
            AND a.deleted_at IS NULL
-           AND pls.is_boosted = TRUE
-           AND pls.expires_at > NOW()
+           AND EXISTS (SELECT 1 FROM listing_boosts b WHERE b.listing_id = a.id
+                       AND b.status = 'active' AND b.expires_at > NOW())
        ), 0) AS boosted_active_count
      FROM users u
      WHERE u.id = $1
@@ -451,12 +450,12 @@ async function notifyCompletion(snapshot, payload) {
     }).catch(() => {}),
     createNotification(snapshot.profile.id, {
       type: 'pro_launch_pack_completed',
-      title: '🎉 Pack de lancement terminé',
+      title: 'Pack de lancement terminé',
       body: 'Votre vitrine Pro est prête à convertir.',
       href: '/pro/dashboard/pack-lancement',
     }).catch(() => {}),
     sendPushToUser(snapshot.profile.id, {
-      title: '🎉 Pack de lancement terminé',
+      title: 'Pack de lancement terminé',
       body: 'Votre vitrine Pro est prête à convertir.',
       data: { type: 'pro_launch_pack_completed' },
     }).catch(() => {}),
@@ -600,12 +599,12 @@ router.post('/launch-pack/schedule-call', authenticate, async (req, res, next) =
       }).catch(() => {}),
       createNotification(result.snapshot.profile.id, {
         type: 'pro_launch_pack_call',
-        title: '📞 Appel onboarding planifié',
+        title: 'Appel onboarding planifié',
         body: callDateLabel ? `Votre appel est prévu le ${callDateLabel}` : 'Votre appel onboarding a été enregistré.',
         href: '/pro/dashboard/pack-lancement',
       }).catch(() => {}),
       sendPushToUser(result.snapshot.profile.id, {
-        title: '📞 Appel onboarding planifié',
+        title: 'Appel onboarding planifié',
         body: callDateLabel ? `Votre appel est prévu le ${callDateLabel}` : 'Votre appel onboarding a été enregistré.',
         data: { type: 'pro_launch_pack_call' },
       }).catch(() => {}),

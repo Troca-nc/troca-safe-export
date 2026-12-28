@@ -84,7 +84,7 @@ router.post('/offers', validate(createSchema), async (req, res, next) => {
       const buyerName = `${req.user.prenom} ${req.user.nom}`.trim();
       emitNewMessage(conv_id, { ...msg.rows[0], offer: offer.rows[0] }, seller_id);
       sendPushToUser(seller_id, {
-        title: `💰 ${buyerName} vous fait une offre`,
+        title: `${buyerName} vous fait une offre`,
         body:  `${amount_xpf.toLocaleString('fr-FR')} XPF pour "${titre}"`,
         data:  { type: 'offer_received', convId: conv_id },
       }).catch(() => {});
@@ -193,7 +193,7 @@ router.post('/offers/:id/respond', validate(respondSchema), async (req, res, nex
       const sellerName = `${req.user.prenom} ${req.user.nom}`.trim();
       emitNewMessage(offer.conv_id, replyMsg.rows[0], offer.buyer_id);
       sendPushToUser(offer.buyer_id, {
-        title: response === 'accepted' ? '✅ Offre acceptée !' : response === 'declined' ? '❌ Offre refusée' : `🔄 Contre-offre de ${counter_amount?.toLocaleString('fr-FR')} XPF`,
+        title: response === 'accepted' ? 'Offre acceptée !' : response === 'declined' ? 'Offre refusée' : `Contre-offre de ${counter_amount?.toLocaleString('fr-FR')} XPF`,
         body:  `Pour l'annonce "${offer.titre}"`,
         data:  { type: `offer_${response}`, convId: offer.conv_id },
       }).catch(() => {});

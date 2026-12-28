@@ -469,7 +469,7 @@ async function notifyBookingCreated(bookingRow) {
 
   await createNotification(bookingRow.pro_id, {
     type: 'appointment_request',
-    title: '📅 Nouveau rendez-vous demandé',
+    title: 'Nouveau rendez-vous demandé',
     body: `${bookingRow.requester_name} · ${when}`,
     href: '/pro/dashboard/rdv',
   });
@@ -499,7 +499,7 @@ async function notifyBookingCreated(bookingRow) {
   if (bookingRow.requester_user_id) {
     await createNotification(bookingRow.requester_user_id, {
       type: 'appointment_request',
-      title: '📅 Rendez-vous demandé',
+      title: 'Rendez-vous demandé',
       body: `${proName} a bien reçu votre demande.`,
       href: '/mes-rdv',
     });
@@ -536,28 +536,28 @@ async function notifyBookingDecision(bookingRow, decision) {
 
   const configs = {
     confirmed: {
-      title: '✅ Rendez-vous confirmé',
+      title: 'Rendez-vous confirmé',
       body: `${proName} a confirmé votre demande pour ${when}.`,
       href: '/mes-rdv',
       subject: `Rendez-vous confirmé - ${proName}`,
       intro: 'a confirmé votre demande de rendez-vous.',
     },
     declined: {
-      title: '❌ Rendez-vous refusé',
+      title: 'Rendez-vous refusé',
       body: `${proName} a refusé votre demande pour ${when}.`,
       href: '/mes-rdv',
       subject: `Rendez-vous refusé - ${proName}`,
       intro: 'a refusé votre demande de rendez-vous.',
     },
     cancelled: {
-      title: '⏸️ Rendez-vous annulé',
+      title: 'Rendez-vous annulé',
       body: `${proName} a annulé le rendez-vous prévu pour ${when}.`,
       href: '/mes-rdv',
       subject: `Rendez-vous annulé - ${proName}`,
       intro: 'a annulé le rendez-vous prévu.',
     },
     completed: {
-      title: '🎉 Rendez-vous terminé',
+      title: 'Rendez-vous terminé',
       body: `${proName} a marqué le rendez-vous comme terminé.`,
       href: '/mes-rdv',
       subject: `Rendez-vous terminé - ${proName}`,

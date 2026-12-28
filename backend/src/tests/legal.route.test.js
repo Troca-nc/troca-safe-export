@@ -15,7 +15,7 @@ const queryMock = makeQueryMock((sql) => {
   if (sql.includes('FROM search_alerts')) return { rows: [{ id: 5, label: 'Vélo' }] };
   if (sql.includes('FROM rgpd_logs')) return { rows: [{ id: 6, action: 'data_exported' }] };
   if (sql.includes('FROM subscriptions')) return { rows: [{ id: 7, plan: 'pro' }] };
-  if (sql.includes('FROM boosts')) return { rows: [{ id: 8, listing_id: 1 }] };
+  if (sql.includes('FROM listing_boosts')) return { rows: [{ id: 8, listing_id: 1 }] };
   if (sql.includes('FROM troc_proposals')) return { rows: [{ id: 9, status: 'pending' }] };
   if (sql.includes('FROM covoit_alerts')) return { rows: [{ id: 10, from_commune: 'Nouméa' }] };
   if (sql.includes('FROM bon_plans')) return { rows: [{ id: 11, title: 'Promo' }] };

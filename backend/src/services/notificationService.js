@@ -34,7 +34,7 @@ async function createNotification(userId, { type, title, body = '', href = '/' }
 async function notifyNewMessage(recipientId, senderName, annonceTitle, convId) {
   return createNotification(recipientId, {
     type:  'new_message',
-    title: `💬 ${senderName} vous a écrit`,
+    title: `${senderName} vous a écrit`,
     body:  `À propos de : ${annonceTitle}`,
     href:  `/messages/${convId}`,
   });
@@ -46,7 +46,7 @@ async function notifyNewMessage(recipientId, senderName, annonceTitle, convId) {
 async function notifySearchAlert(userId, alertLabel, nbResults, searchParams) {
   return createNotification(userId, {
     type:  'search_alert',
-    title: `🔔 ${nbResults} nouvelle${nbResults > 1 ? 's' : ''} annonce${nbResults > 1 ? 's' : ''} pour « ${alertLabel} »`,
+    title: `${nbResults} nouvelle${nbResults > 1 ? 's' : ''} annonce${nbResults > 1 ? 's' : ''} pour « ${alertLabel} »`,
     body:  'Cliquez pour voir les résultats',
     href:  `/annonces?${new URLSearchParams(searchParams).toString()}`,
   });
@@ -58,7 +58,7 @@ async function notifySearchAlert(userId, alertLabel, nbResults, searchParams) {
 async function notifyListingExpiring(userId, annonceId, annonceTitre, daysLeft) {
   return createNotification(userId, {
     type:  'listing_expiring',
-    title: `⏰ Votre annonce expire dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`,
+    title: `Votre annonce expire dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`,
     body:  `${annonceTitre} · Renouvelez ou boostez-la pour garder de la visibilité.`,
     href:  `/annonces/${annonceId}/edit`,
   });
@@ -70,7 +70,7 @@ async function notifyListingExpiring(userId, annonceId, annonceTitre, daysLeft) 
 async function notifyListingExpired(userId, annonceId, annonceTitre) {
   return createNotification(userId, {
     type:  'listing_expired',
-    title: '⏰ Votre annonce est expirée',
+    title: 'Votre annonce est expirée',
     body:  annonceTitre,
     href:  `/annonces/${annonceId}/edit`,
   });
@@ -82,7 +82,7 @@ async function notifyListingExpired(userId, annonceId, annonceTitre) {
 async function notifyOfferReceived(sellerId, buyerName, amount, annonceId) {
   return createNotification(sellerId, {
     type:  'offer_received',
-    title: `💰 ${buyerName} vous fait une offre`,
+    title: `${buyerName} vous fait une offre`,
     body:  `${amount.toLocaleString('fr-FR')} XPF`,
     href:  `/annonces/${annonceId}`,
   });
@@ -94,7 +94,7 @@ async function notifyOfferReceived(sellerId, buyerName, amount, annonceId) {
 async function notifyPerformanceReport(userId, periodLabel, href = '/parametres/notifications') {
   return createNotification(userId, {
     type:  'performance_report',
-    title: '📊 Votre rapport de performance est prêt',
+    title: 'Votre rapport de performance est prêt',
     body:  `Période: ${periodLabel}`,
     href,
   });

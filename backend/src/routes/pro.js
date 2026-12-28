@@ -874,12 +874,12 @@ router.post('/:id/quote', optionalAuth, async (req, res, next) => {
       }).catch(() => {}),
       createNotification(proId, {
         type: 'quote_request',
-        title: `📩 Nouvelle demande de devis`,
+        title: `Nouvelle demande de devis`,
         body: `${requesterName} · ${needType} · ${commune}`,
         href: `/pro/dashboard`,
       }),
       sendPushToUser(proId, {
-        title: '📩 Nouvelle demande de devis',
+        title: 'Nouvelle demande de devis',
         body: `${requesterName} · ${needType} · ${commune}`,
         data: { type: 'quote_request', proId },
       }),
@@ -1238,8 +1238,8 @@ router.get('/dashboard', authenticate, async (req, res, next) => {
       query(
         `SELECT
            COUNT(*)::int AS total,
-           COUNT(*) FILTER (WHERE status = 'active')::int AS active,
-           COUNT(*) FILTER (WHERE status IN ('inactive', 'sold'))::int AS expired,
+           COUNT(*) FILTER (WHERE a.status = 'active')::int AS active,
+           COUNT(*) FILTER (WHERE a.status IN ('expired', 'sold'))::int AS expired,
            COUNT(*) FILTER (
              WHERE EXISTS(
                SELECT 1 FROM listing_boosts b

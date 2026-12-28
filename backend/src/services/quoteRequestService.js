@@ -177,7 +177,6 @@ async function loadActiveProsForCategory(categorySlug) {
        u.pro_commune,
        u.note_moyenne,
        u.nb_avis,
-       u.expo_push_token,
        u.pro_expires_at
      FROM pro_profiles pp
      JOIN users u ON u.id = pp.id
@@ -205,7 +204,6 @@ async function loadTargetPros(targetIds) {
        u.pro_commune,
        u.note_moyenne,
        u.nb_avis,
-       u.expo_push_token,
        u.pro_expires_at,
        u.deleted_at,
        u.is_pro
@@ -242,12 +240,12 @@ async function notifyProRequest(pro, request, categoryLabel) {
     }),
     createNotification(pro.id, {
       type: 'quote_request',
-      title: `📝 Nouvel appel d'offres : ${request.title}`,
+      title: `Nouvel appel d'offres : ${request.title}`,
       body,
       href,
     }),
     sendPushToUser(pro.id, {
-      title: `📝 Nouvel appel d'offres : ${request.title}`,
+      title: `Nouvel appel d'offres : ${request.title}`,
       body,
       data: { type: 'quote_request', requestId: request.id },
     }),
@@ -306,12 +304,12 @@ async function notifySelectionOutcome(request, selectedOffer, rejectedOffers) {
   await Promise.allSettled([
     createNotification(selectedOffer.pro_user_id, {
       type: 'quote_request_selected',
-      title: `✅ Vous avez été sélectionné pour ${request.title}`,
+      title: `Vous avez été sélectionné pour ${request.title}`,
       body: `${request.commune} · ${formatMoney(selectedOffer.amount_xpf)}`,
       href: '/pro/dashboard/appels-offres',
     }),
     sendPushToUser(selectedOffer.pro_user_id, {
-      title: `✅ Vous avez été sélectionné pour ${request.title}`,
+      title: `Vous avez été sélectionné pour ${request.title}`,
       body: `${request.commune} · ${formatMoney(selectedOffer.amount_xpf)}`,
       data: { type: 'quote_request_selected', requestId: request.id, offerId: selectedOffer.id },
     }),
@@ -487,7 +485,6 @@ async function submitQuoteOffer(requestId, proId, proUserId, data) {
          u.pro_commune,
          u.note_moyenne,
          u.nb_avis,
-         u.expo_push_token,
          u.pro_expires_at,
          u.deleted_at,
          u.is_pro
@@ -587,8 +584,7 @@ async function selectQuoteOffer(requestId, offerId, authorId, method = 'manual')
          u.pro_company_name,
          u.prenom,
          u.nom,
-         u.note_moyenne,
-         u.expo_push_token
+         u.note_moyenne
        FROM quote_request_offers o
        JOIN users u ON u.id = o.pro_user_id
        WHERE o.id = $1
@@ -611,8 +607,7 @@ async function selectQuoteOffer(requestId, offerId, authorId, method = 'manual')
          u.pro_company_name,
          u.prenom,
          u.nom,
-         u.note_moyenne,
-         u.expo_push_token
+         u.note_moyenne
        FROM quote_request_offers o
        JOIN users u ON u.id = o.pro_user_id
        WHERE o.request_id = $1`,

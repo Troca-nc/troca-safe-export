@@ -698,10 +698,10 @@ async function seedDemoDataset() {
           $1, $2, $3, $4, $5,
           TRUE, TRUE, $6, $7,
           $8, $9, $10, $11, $12,
-          $13, $14, $15, $16, $17, $18, $19,
-          $20, $21, $22, $23, $24, $25, $26,
-          $27, $28, $29,
-          $30, $31, $32, NOW(), NOW()
+          $13, $14, $15, $16, $17, $18,
+          $19, $20, $21, $22, $23, $24, $25,
+          $26, $27, $28,
+          $29, $30, $31, NOW(), NOW()
         )
         ON CONFLICT (email) DO UPDATE SET
           password_hash = EXCLUDED.password_hash,
@@ -996,8 +996,8 @@ async function seedDemoDataset() {
       const user = usersByEmail.get(alert.email);
       if (!user) continue;
       await client.query(
-        `INSERT INTO search_alerts (user_id, label, filters, active, created_at)
-         VALUES ($1, $2, $3, TRUE, NOW() - INTERVAL '12 hours')`,
+        `INSERT INTO search_alerts (user_id, label, filters, status, unsubscribe_token, created_at)
+         VALUES ($1, $2, $3, 'active', encode(digest(gen_random_uuid()::text, 'sha256'), 'hex'), NOW() - INTERVAL '12 hours')`,
         [user.id, alert.label, JSON.stringify(alert.filters)]
       );
     }

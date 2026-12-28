@@ -144,8 +144,7 @@ function buildListingSearchContext(rawQuery = {}) {
   const params = []
   let p = 1
   const hasGeo = Number.isFinite(toFloat(lat, NaN)) && Number.isFinite(toFloat(lng, NaN))
-  const radiusKm = Math.min(100, Math.max(5, toFloat(radius, 20)))
-  let geo = null
+  const geo = null
   const sortConfig = getSortConfig(sort, q)
   const decodedCursor = decodeListingCursor(after)
   const cursorValues = decodedCursor?.sort === sort ? decodedCursor.values : null
@@ -235,25 +234,9 @@ function buildListingSearchContext(rawQuery = {}) {
   }
 
   if (hasGeo) {
-    const userLng = toFloat(lng, 0)
-    const userLat = toFloat(lat, 0)
-    conditions.push(`com.latitude IS NOT NULL AND com.longitude IS NOT NULL`)
-    conditions.push(
-      `ST_DWithin(
-        ST_SetSRID(ST_MakePoint(com.longitude, com.latitude), 4326)::geography,
-        ST_SetSRID(ST_MakePoint($${p}, $${p + 1}), 4326)::geography,
-        $${p + 2} * 1000
-      )`
-    )
-    params.push(userLng, userLat, radiusKm)
-    geo = {
-      enabled: true,
-      lngParam: p,
-      latParam: p + 1,
-      radiusParam: p + 2,
-      radiusKm,
-    }
-    p += 3
+    const error = new Error('La recherche par rayon est indisponible. Sélectionnez une commune.')
+    error.status = 400
+    throw error
   }
 
   const cursorWhere = cursorValues && cursorValues.length === 3

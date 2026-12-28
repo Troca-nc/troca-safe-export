@@ -181,7 +181,7 @@ async function loadRequestOffers(client, requestIds) {
        pt.rating,
        pt.is_verified,
        pt.pro_phone,
-       pt.pro_commune,
+       u.pro_commune,
        pt.vehicle_description,
        u.prenom,
        u.nom,
@@ -236,7 +236,7 @@ function buildRequestPayload(row, offers = []) {
     weight_bucket: row.weight_bucket || '',
     urgency: row.urgency || '',
     description: row.description || '',
-    budget_max_xpf: row.budget_max_xpf == null ? null : Number(row.budget_max_xpf),
+    budget_max_xpf: row.budget_xpf == null ? null : Number(row.budget_xpf),
     contact_email: row.contact_email || row.author_email || '',
     contact_phone: row.contact_phone || row.author_phone || '',
     estimated_min_xpf: row.estimated_min_xpf == null ? null : Number(row.estimated_min_xpf),
@@ -329,7 +329,6 @@ async function loadEligibleTransporters(client, serviceType = 'fret_pro') {
        u.nom,
        u.email,
        u.telephone,
-       u.expo_push_token,
        u.pro_phone,
        u.pro_commune,
        u.pro_company_name,
@@ -351,7 +350,7 @@ async function loadEligibleTransporters(client, serviceType = 'fret_pro') {
 async function notifyTransportersOfRequest(requestRow, estimate, transporters) {
   const requestLabel = `${requestRow.departure_commune_name || requestRow.departure} → ${requestRow.destination_commune_name || requestRow.destination}`;
   const subject = `Nouvelle demande Envoi & Livraison : ${requestLabel}`;
-  const budgetLabel = requestRow.budget_max_xpf == null ? 'Non précisé' : formatMoney(requestRow.budget_max_xpf);
+  const budgetLabel = requestRow.budget_xpf == null ? 'Non précisé' : formatMoney(requestRow.budget_xpf);
   const bodyText = `${requestLabel} · ${requestRow.volume_label || requestRow.volume_bucket || 'Volume'} · ${requestRow.urgency_label || requestRow.urgency || 'Date flexible'} · Budget max : ${budgetLabel}`;
   const href = `${getBaseUrl()}/pro/dashboard/envoi-livraison?request_id=${requestRow.id}`;
 
@@ -399,16 +398,14 @@ async function notifyTransportersOfRequest(requestRow, estimate, transporters) {
       await sendSms({ to: recipientPhone, body: smsBody }).catch(() => {});
     }
 
-    if (transporter.expo_push_token) {
-      await sendPushToUser(transporter.user_id, {
-        title: subject,
-        body: bodyText,
-        data: {
-          type: 'fret_request_received',
-          request_id: requestRow.id,
-        },
-      }).catch(() => {});
-    }
+    await sendPushToUser(transporter.user_id, {
+      title: subject,
+      body: bodyText,
+      data: {
+        type: 'fret_request_received',
+        request_id: requestRow.id,
+      },
+    }).catch(() => {});
   }));
 }
 
@@ -655,7 +652,7 @@ async function createFretRequest({ user, payload }) {
          author_id, service_type, departure, destination, departure_commune_id, destination_commune_id,
          cargo_type, type_marchandise, poids, fragile, volume, etage_depart, etage_arrivee, manutention, nb_pieces,
          volume_bucket, weight_bucket, urgency, description,
-         budget_max_xpf, contact_email, contact_phone,
+         budget_xpf, contact_email, contact_phone,
          status, estimated_min_xpf, estimated_max_xpf,
          quote_amount_xpf, response_deadline_at, updated_at
        )
@@ -771,7 +768,6 @@ async function loadTransporterProfile(client, userId) {
        u.nom,
        u.email,
        u.telephone,
-       u.expo_push_token,
        u.pro_phone,
        u.pro_commune,
        u.pro_company_name,
@@ -1066,7 +1062,7 @@ async function selectFretOffer({ userId, requestId, offerId, mode = 'manual' }) 
          pt.rating,
          pt.is_verified,
          pt.pro_phone,
-         pt.pro_commune,
+         u.pro_commune,
          pt.vehicle_description,
          u.prenom,
          u.nom,
@@ -1096,7 +1092,7 @@ async function selectFretOffer({ userId, requestId, offerId, mode = 'manual' }) 
          pt.rating,
          pt.is_verified,
          pt.pro_phone,
-         pt.pro_commune,
+         u.pro_commune,
          pt.vehicle_description,
          u.prenom,
          u.nom,

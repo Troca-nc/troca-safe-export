@@ -277,25 +277,26 @@ async function loadConversationThread(userId, conversationId, page = 1, limit = 
   }
 
   const conversation = convResult.rows[0];
+  const proposalIdOf = (decoded) => String(decoded.metadata?.proposal_id || decoded.metadata?.troc_proposal_id || '').toLowerCase();
   const proposalIds = [...new Set(
     messages.rows
       .map((row) => decodeStructuredMessage(row.content))
-      .map((decoded) => Number(decoded.metadata?.proposal_id || decoded.metadata?.troc_proposal_id || 0))
-      .filter((value) => Number.isFinite(value) && value > 0)
+      .map(proposalIdOf)
+      .filter((value) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value))
   )];
 
   let proposalStatusMap = new Map();
   if (proposalIds.length > 0) {
     const proposalStatusResult = await query(
-      `SELECT id, status FROM troc_proposals WHERE id = ANY($1::int[])`,
+      `SELECT id, status FROM troc_proposals WHERE id = ANY($1::uuid[])`,
       [proposalIds]
     );
-    proposalStatusMap = new Map(proposalStatusResult.rows.map((row) => [Number(row.id), row.status]));
+    proposalStatusMap = new Map(proposalStatusResult.rows.map((row) => [row.id, row.status]));
   }
 
   const orderedMessages = messages.rows.reverse().map((row) => {
     const decoded = decodeStructuredMessage(row.content);
-    const proposalId = Number(decoded.metadata?.proposal_id || decoded.metadata?.troc_proposal_id || 0);
+    const proposalId = proposalIdOf(decoded);
     if (proposalId && proposalStatusMap.has(proposalId)) {
       return {
         ...row,

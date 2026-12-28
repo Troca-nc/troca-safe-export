@@ -85,9 +85,19 @@ describe('campaign public config', () => {
     assert.ok(publicIndex > 0 && publicIndex < dynamicIndex);
 
     const router = require('../routes/campaigns.route');
-    const res = await invoke(router, makeReq({ method: 'GET', url: '/public/config' }));
-    assertStatus(res, 200);
-    assert.deepStrictEqual(res._payload.data, { enabled: false, ...getPublicCampaignConfig() });
+    const previous = process.env.PRO_ADVERTISING_ENABLED;
+    try {
+      process.env.PRO_ADVERTISING_ENABLED = 'false';
+      const res = await invoke(router, makeReq({ method: 'GET', url: '/public/config' }));
+      assertStatus(res, 200);
+      assert.deepStrictEqual(res._payload.data, { enabled: false });
+      process.env.PRO_ADVERTISING_ENABLED = 'true';
+      const enabled = await invoke(router, makeReq({ method: 'GET', url: '/public/config' }));
+      assert.deepStrictEqual(enabled._payload.data, { enabled: true, ...getPublicCampaignConfig() });
+    } finally {
+      if (previous === undefined) delete process.env.PRO_ADVERTISING_ENABLED;
+      else process.env.PRO_ADVERTISING_ENABLED = previous;
+    }
   });
 
   it('refuse la création de campagne quand le lancement gratuit est actif', async () => {

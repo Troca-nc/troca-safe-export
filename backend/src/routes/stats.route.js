@@ -213,7 +213,7 @@ router.get('/seller', async (req, res, next) => {
         COUNT(*) FILTER (WHERE note = 5) AS cinq_etoiles,
         COUNT(*) FILTER (WHERE note = 1) AS une_etoile
       FROM avis
-      WHERE cible_id = $1
+      WHERE destinataire_id = $1
     `, [userId]);
 
     const payload = {

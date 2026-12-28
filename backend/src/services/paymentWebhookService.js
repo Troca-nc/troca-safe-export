@@ -98,8 +98,7 @@ async function processStripeWebhookEvent({
       if (paymentRows[0].type === 'pro_transport_ride' || paymentRows[0].metadata?.payment_type === 'pro_transport_ride') {
         await query(
           `UPDATE pro_rides
-           SET payment_status = 'failed',
-               updated_at = NOW()
+           SET payment_status = 'failed'
            WHERE stripe_payment_id = $1 OR id = $2::int`,
           [paymentRef, Number(paymentRows[0].metadata?.ride_id ?? 0)]
         ).catch(() => {});
@@ -131,8 +130,7 @@ async function processStripeWebhookEvent({
       if (paymentRows[0].type === 'pro_transport_ride' || paymentRows[0].metadata?.payment_type === 'pro_transport_ride') {
         await query(
           `UPDATE pro_rides
-           SET payment_status = 'failed',
-               updated_at = NOW()
+           SET payment_status = 'failed'
            WHERE stripe_payment_id = $1 OR id = $2::int`,
           [paymentRef, Number(paymentRows[0].metadata?.ride_id ?? 0)]
         ).catch(() => {});
@@ -196,7 +194,7 @@ async function processStripeWebhookEvent({
       if (meta.payment_type === 'pro_transport_ride') {
         await transactionQuery(
           `UPDATE pro_rides
-           SET payment_status = 'refunded', status = 'refunded', updated_at = NOW()
+           SET payment_status = 'refunded', status = 'refunded'
            WHERE stripe_payment_id = $1 OR id = $2::int`,
           [paymentRef, Number(meta.ride_id ?? 0)]
         );
@@ -302,8 +300,7 @@ async function processStripeWebhookEvent({
       if (rideId) {
         await query(
           `UPDATE pro_rides
-           SET payment_status = 'paid',
-               updated_at = NOW()
+           SET payment_status = 'paid'
            WHERE id = $1 OR stripe_payment_id = $2`,
           [rideId, paymentRef]
         ).catch(() => {});
@@ -587,12 +584,12 @@ async function processStripeWebhookEvent({
       `UPDATE subscriptions
        SET status = $2, current_period_start = $3, current_period_end = $4,
            cancel_at_period_end = $5,
-           payment_status = CASE WHEN $2 = 'active' THEN 'succeeded' ELSE payment_status END,
-           payment_status_updated_at = CASE WHEN $2 = 'active' THEN NOW() ELSE payment_status_updated_at END,
-           grace_started_at = CASE WHEN $2 = 'active' THEN NULL ELSE grace_started_at END,
-           grace_ends_at = CASE WHEN $2 = 'active' THEN NULL ELSE grace_ends_at END,
-           grace_reminder_sent_at = CASE WHEN $2 = 'active' THEN NULL ELSE grace_reminder_sent_at END,
-           suspended_at = CASE WHEN $2 = 'active' THEN NULL ELSE suspended_at END,
+           payment_status = CASE WHEN $2::varchar = 'active' THEN 'succeeded' ELSE payment_status END,
+           payment_status_updated_at = CASE WHEN $2::varchar = 'active' THEN NOW() ELSE payment_status_updated_at END,
+           grace_started_at = CASE WHEN $2::varchar = 'active' THEN NULL ELSE grace_started_at END,
+           grace_ends_at = CASE WHEN $2::varchar = 'active' THEN NULL ELSE grace_ends_at END,
+           grace_reminder_sent_at = CASE WHEN $2::varchar = 'active' THEN NULL ELSE grace_reminder_sent_at END,
+           suspended_at = CASE WHEN $2::varchar = 'active' THEN NULL ELSE suspended_at END,
            updated_at = NOW()
        WHERE provider_sub_id = $1`,
       [subId, sub.status, periodStart, periodEnd, sub.cancel_at_period_end]

@@ -213,13 +213,13 @@ router.get('/exporter-donnees', async (req, res) => {
                WHERE qr.author_id = $1 OR o.pro_user_id = $1
                ORDER BY o.created_at DESC`, [userId]),
         query(`SELECT *
-               FROM fret_requests
-               WHERE user_id = $1
+               FROM delivery_requests
+               WHERE author_id = $1
                ORDER BY created_at DESC`, [userId]),
         query(`SELECT o.*
-               FROM fret_offers o
-               JOIN fret_requests fr ON fr.id = o.fret_request_id
-               WHERE fr.user_id = $1 OR o.transporteur_id = $1
+               FROM delivery_offers o
+               JOIN delivery_requests fr ON fr.id = o.request_id
+               WHERE fr.author_id = $1 OR o.transporter_user_id = $1
                ORDER BY o.created_at DESC`, [userId]),
         query(`SELECT *
                FROM campaigns
@@ -227,20 +227,20 @@ router.get('/exporter-donnees', async (req, res) => {
                ORDER BY created_at DESC`, [userId]),
         query(`SELECT *
                FROM pro_documents
-               WHERE user_id = $1
-               ORDER BY created_at DESC`, [userId]),
+               WHERE pro_id = $1
+               ORDER BY uploaded_at DESC`, [userId]),
         query(`SELECT *
                FROM pro_bookings
                WHERE pro_id = $1 OR requester_user_id = $1
                ORDER BY created_at DESC`, [userId]),
         query(`SELECT *
                FROM pro_availability
-               WHERE transporter_id = $1
+               WHERE transporter_id IN (SELECT id FROM pro_transporters WHERE user_id = $1)
                ORDER BY day_of_week, start_time`, [userId]),
         query(`SELECT *
                FROM pro_availability_exceptions
-               WHERE transporter_id = $1
-               ORDER BY date_from DESC`, [userId]),
+               WHERE transporter_id IN (SELECT id FROM pro_transporters WHERE user_id = $1)
+               ORDER BY exception_date DESC`, [userId]),
       ]);
 
     const exportData = {
